@@ -1,0 +1,216 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens. Every color in the UI comes from these, so the day and night
+   themes are two sets of values, not two stylesheets.
+
+   The Job Taylor palette (see docs/brand/BRAND.md and docs/job-taylor/theme/):
+   Deep Spruce, Warm Paper, Pine Teal, Sea Glass, Stage Brass and Dusk Lilac. The
+   --brand-* swatches are the raw colors and never change with the theme; the
+   semantic tokens below come from docs/job-taylor/theme/tokens.json and are
+   contrast-checked in docs/job-taylor/theme/CONTRAST.md. */
+@layer base {
+  :root {
+    --brand-spruce: 203.5 41.8% 10.8%; /* #101E27 Deep Spruce */
+    --brand-paper: 45 33.3% 95.3%; /* #F7F5EF Warm Paper */
+    --brand-teal: 174.9 67.2% 23.9%; /* #14665F Pine Teal */
+    --brand-sea: 162.2 55.7% 65.5%; /* #76D8BB Sea Glass */
+    --brand-brass: 36.8 73.8% 67.1%; /* #E9B96D Stage Brass */
+    --brand-lilac: 258 41% 76.1%; /* #B8A9DB Dusk Lilac */
+
+    --background: 45 40% 98%; /* #FCFBF8 */
+    --foreground: 197.5 34.3% 13.7%; /* #17282F */
+    --canvas: 45 33.3% 95.3%; /* #F7F5EF */
+    --card: 0 0% 100%;
+    --card-foreground: 197.5 34.3% 13.7%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 197.5 34.3% 13.7%;
+    --primary: 174.9 67.2% 23.9%; /* #14665F */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 144 12.2% 92%; /* #E8EDEA */
+    --secondary-foreground: 170 22.6% 20.8%; /* #29413D */
+    --muted: 100 9.1% 93.5%; /* #EEF0ED */
+    --muted-foreground: 190.6 9.7% 34.3%; /* #4F5D60 */
+    --accent: 153 38.5% 89.8%; /* #DBEFE6 */
+    --accent-foreground: 169.6 53.1% 19.2%; /* #174B42 */
+    --destructive: 1.6 55.7% 39.8%; /* #9E302D */
+    --destructive-foreground: 0 0% 100%;
+    --success: 154.5 49.3% 26.3%; /* #226448 */
+    --success-foreground: 0 0% 100%;
+    --warning: 33.3 73.3% 29.4%; /* #825114 */
+    --warning-foreground: 0 0% 100%;
+    --info: 204.1 54.1% 33.3%; /* #275E83 */
+    --info-foreground: 0 0% 100%;
+    --border: 150 9.3% 83.1%; /* #D0D8D4 */
+    --input: 161.5 5.1% 49.6%; /* #788581 */
+    --ring: 174.9 67.2% 23.9%;
+    --radius: 0.75rem;
+    --shadow: 196 42.9% 13.7%; /* #142A32 */
+    --sidebar: 84 14.3% 93.1%; /* #EEF0EB */
+    --sidebar-foreground: 170 22.6% 20.8%; /* #29413D */
+    --sidebar-accent: 153.8 27.6% 88.6%; /* #DAEAE3 */
+    --sidebar-border: 147.3 12.4% 82.5%; /* #CDD8D2 */
+    --paper-canvas: 46.2 22% 88.4%; /* #E8E5DB */
+  }
+
+  .dark {
+    --background: 199.3 41.2% 13.3%; /* #142730 */
+    --foreground: 45 33.3% 95.3%; /* #F7F5EF */
+    --canvas: 203.5 41.8% 10.8%; /* #101E27 */
+    --card: 198 35.7% 16.5%; /* #1B3039 */
+    --card-foreground: 45 33.3% 95.3%;
+    --popover: 198.2 34% 19%; /* #203741 */
+    --popover-foreground: 45 33.3% 95.3%;
+    --primary: 162.2 55.7% 65.5%; /* #76D8BB */
+    --primary-foreground: 169.3 46.7% 11.8%; /* #102C27 */
+    --secondary: 196.4 28.7% 22.5%; /* #29414A */
+    --secondary-foreground: 105 14.3% 94.5%; /* #F0F3EF */
+    --muted: 196.6 27.6% 20.6%; /* #263B43 */
+    --muted-foreground: 175.4 10.6% 75.9%; /* #BBC8C7 */
+    --accent: 167.7 35.1% 21.8%; /* #244B43 */
+    --accent-foreground: 156.7 62.8% 83.1%; /* #B9EFDA */
+    --destructive: 5.3 82% 78.2%; /* #F5A29A */
+    --destructive-foreground: 2.9 53.2% 15.1%; /* #3B1412 */
+    --success: 142.7 48.7% 70.2%; /* #8ED8AA */
+    --success-foreground: 154.3 46.7% 11.8%; /* #102C20 */
+    --warning: 36.8 73.8% 67.1%; /* #E9B96D */
+    --warning-foreground: 37 79.7% 11.6%; /* #352306 */
+    --info: 203.5 75.5% 80.8%; /* #A9D6F3 */
+    --info-foreground: 203.7 53.1% 15.9%; /* #132D3E */
+    --border: 195.5 20.8% 29.2%; /* #3B525A */
+    --input: 191.5 10.6% 51.8%; /* #778C91 */
+    --ring: 162.2 55.7% 65.5%;
+    --shadow: 205 60% 3.9%; /* #040B10 */
+    --sidebar: 200 41.5% 12.7%; /* #13252E */
+    --sidebar-foreground: 170 17.6% 86.7%; /* #D7E3E1 */
+    --sidebar-accent: 169.1 31.4% 20.6%; /* #24453F */
+    --sidebar-border: 195 23.9% 26.3%; /* #334B53 */
+    --paper-canvas: 197.1 26.9% 20.4%; /* #263A42 */
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-canvas text-foreground;
+    font-feature-settings: "cv11", "ss01", "ss03";
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.22);
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* Thin, theme-aware scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+@layer components {
+  .page-enter {
+    animation: page-enter 220ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+
+  .shimmer {
+    @apply relative overflow-hidden bg-muted;
+  }
+  .shimmer::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background: linear-gradient(90deg, transparent, hsl(var(--background) / 0.55), transparent);
+  }
+
+  .paper-canvas {
+    background-color: hsl(var(--paper-canvas));
+    background-image: radial-gradient(hsl(var(--foreground) / 0.06) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* The signature gradient: spruce into pine teal by day, sea glass into teal by night. */
+  .bg-brand-gradient {
+    background-image: linear-gradient(135deg, hsl(var(--brand-spruce)), hsl(var(--brand-teal)));
+    color: hsl(var(--brand-paper));
+  }
+  .dark .bg-brand-gradient {
+    background-image: linear-gradient(135deg, hsl(var(--brand-sea)), hsl(168 48% 50%));
+    color: hsl(var(--brand-spruce));
+  }
+
+  /* A sewn seam: dashed stitches set just inside the edge. */
+  .stitch {
+    outline: 1.5px dashed hsl(var(--primary) / 0.35);
+    outline-offset: -6px;
+  }
+
+  /* A running stitch of thread, used as a divider or card accent: sea-glass
+     stitches over a faint pine line, finished with a brass knot at the end. */
+  .thread-rule {
+    background-image:
+      linear-gradient(90deg, transparent calc(100% - 12px), hsl(var(--brand-brass)) calc(100% - 12px)),
+      repeating-linear-gradient(90deg, hsl(var(--brand-sea)) 0 12px, transparent 12px 18px),
+      linear-gradient(hsl(var(--brand-teal) / 0.3), hsl(var(--brand-teal) / 0.3));
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(12deg);
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* react-pdf text + annotation layers */
+.react-pdf__Page__textContent,
+.react-pdf__Page__annotations {
+  user-select: text;
+}
+
+/* Applied for one frame while the theme flips so every surface changes at once. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
