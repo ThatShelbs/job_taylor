@@ -149,8 +149,8 @@ Job Taylor used to be called Resume Taylor. Nothing is lost when you update:
 - The first time Job Taylor starts, it moves your data folder from
   `%LOCALAPPDATA%\ResumeTaylor` to `%LOCALAPPDATA%\JobTaylor`. If something holds a file
   open, it keeps using the old folder and tries again next time.
-- The launcher is now `Launch Job Taylor.bat`. The old `Launch Resume Taylor.bat` still
-  works (it starts the new one), and `Update.bat` swaps an old desktop shortcut for a new one.
+- The launcher is now `Launch Job Taylor.bat`. `Update.bat` swaps an old "Resume Taylor"
+  desktop shortcut for a new one; re-pin anything else (a taskbar pin, say) to the new file.
 - For developers: the Python package is `job_taylor` (`python -m job_taylor`), the commands
   are `job-taylor`, `job-taylor-generate`, and `job-taylor-facts`, and the data-folder
   override is `JOB_TAYLOR_DATA` (`RESUME_TAYLOR_DATA` is still read). Re-run
