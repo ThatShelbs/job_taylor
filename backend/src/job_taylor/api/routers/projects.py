@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Body, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 
-from job_taylor.pipeline.render.templates import TEMPLATES
+from job_taylor.pipeline.render.templates import TEMPLATES, StyleOptions
 from job_taylor.pipeline.sources import read_input_text
 
 from ..context import Ctx
@@ -52,8 +52,9 @@ def create_project(ctx: Ctx, body: NewProject):
         role=body.role,
         name=body.name,
         url=body.url,
-        template=body.template or s.default_template,
+        template=body.template or (body.style or {}).get("template") or s.default_template,
         cover_letter=s.cover_letter_default if body.cover_letter is None else body.cover_letter,
+        style=s.style_for_new(body.template, body.style),
     )
     job = pipeline_runner.start_pipeline(ctx, meta.id, render=False).summary() if body.generate else None
     return {"project": ctx.project_summary(ctx.store.get(meta.id), ctx.current_hashes()), "job": job}
@@ -114,8 +115,8 @@ def generate(ctx: Ctx, pid: str):
 
 @router.post("/{pid}/render")
 def render(ctx: Ctx, pid: str, body: RenderBody | None = None):
-    if body and body.template:
-        ctx.store.update(pid, {"template": body.template})
+    if body and (body.template or body.style is not None):
+        ctx.store.update(pid, body.model_dump(exclude_none=True))
     return pipeline_runner.start_pipeline(ctx, pid, render=True).summary()
 
 
@@ -135,7 +136,10 @@ def restore_version(ctx: Ctx, pid: str, vid: str):
     ctx.store.rotate(pid)
     ctx.store.save_result(pid, restored)
     if restored.get("template") in TEMPLATES:
-        ctx.store.update(pid, {"template": restored["template"]})
+        patch = {"template": restored["template"]}
+        if isinstance(restored.get("style"), dict):
+            patch["style"] = StyleOptions.from_dict({**restored["style"], "template": restored["template"]}).to_dict()
+        ctx.store.update(pid, patch)
     return pipeline_runner.start_pipeline(ctx, pid, render=True).summary()
 
 

@@ -8,6 +8,7 @@ from job_taylor.config import DRAFT_EFFORT, EFFORT
 
 from .cover_letter import draft_cover_letter, validate_cover_letter
 from .coverage import keyword_coverage
+from .extra_sections import career_years, collect_extra_sections
 from .factbank import split_citation, validate_citations
 from .guards import (
     drop_unverified_skills,
@@ -35,6 +36,7 @@ from .posting_analysis import (
     positioning_missing,
     priorities_block,
 )
+from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_bullet_length
 from .result import RESULT_SCHEMA, report_deny_violations
 from .runtime import stage, warn
 from .skill_lists import build_skill_groups, merge_and_sort_skills
@@ -104,6 +106,11 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     notes = ("\n\n").join(x for x in (_read_extra_context(args), _read_posting_insights(args)) if x)
     if notes:
         extra = f"{extra}\n\n{notes}" if extra else notes
+    style = as_options(getattr(args, "style", None) or args.template)
+    years = career_years(parsed_resume["jobs"], datetime.now().year)
+    brief = length_brief(style, years)
+    extra = f"{extra}\n\n{brief}" if extra else brief
+    max_recent, max_old = BULLET_LIMITS[resolve_bullet_length(style, years)]
 
     def draft(extra_context: str) -> dict:
         return tailor_content(
@@ -164,7 +171,9 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         bullets_by_company = {c: [split_citation(b)[0] for b in bs] for c, bs in bullets_by_company.items()}
     bullets_by_company = strip_cross_employer_mentions(bullets_by_company)
     bullets_by_company = {c: [_tidy(b) for b in bs] for c, bs in bullets_by_company.items()}
-    bullets_by_company = limit_bullets_by_recency(bullets_by_company, parsed_resume["jobs"], datetime.now().year)
+    bullets_by_company = limit_bullets_by_recency(
+        bullets_by_company, parsed_resume["jobs"], datetime.now().year, max_recent, max_old
+    )
     if getattr(args, "voice_pass", False):
         samples = [b for job in parsed_resume["jobs"] for b in job["source_bullets"]]
         rewrites = apply_voice_pass(find_tell_bullets(bullets_by_company), samples, args.model, args.effort)
@@ -196,7 +205,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         for bullet in bullets:
             warn_unsupported_numbers(bullet, f"a bullet under {company}", source_text)
 
-    violations = find_deny_violations(summary, bullets_by_company, skills, deny_patterns)
+    extra_sections = collect_extra_sections(ctx["profile_path"], ctx["resume_path"])
+    violations = find_deny_violations(summary, bullets_by_company, skills, deny_patterns, extra_sections)
     if violations:
         report_deny_violations(violations, ctx["deny_name"])
 
@@ -256,7 +266,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "model": args.model,
         "effort": args.effort,
-        "template": args.template,
+        "template": style.template,
+        "style": style.to_dict(),
         "inputs": ctx["inputs"],
         "contact": ctx["contact"],
         "summary": summary,
@@ -264,6 +275,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         "experience": experience,
         "skills": skills,
         "skill_groups": skill_groups,
+        "extra_sections": extra_sections,
         "requirements": requirement_audit,
         "cover_letter": [{"text": t, "ids": ids} for t, ids in cover_letter] if cover_letter else None,
         "coverage": {"covered": covered, "missing": missing},

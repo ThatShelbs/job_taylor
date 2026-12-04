@@ -21,7 +21,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from job_taylor.pipeline.render.templates import DEFAULT_TEMPLATE, TEMPLATES
+from job_taylor.pipeline.render.templates import DEFAULT_TEMPLATE, TEMPLATES, StyleOptions, validate_style
 from job_taylor.pipeline.result import save_result
 
 from .fs import atomic_write_text, long_path, remove_tree
@@ -56,6 +56,7 @@ class ProjectMeta(BaseModel):
     outcome_stage: int = 0  # furthest stage reached; index into OUTCOME_STAGES
     outcome_dates: dict[str, str] = {}  # stage key -> YYYY-MM-DD it was reached
     template: str = DEFAULT_TEMPLATE
+    style: dict = {}  # design options; its template always mirrors `template`
     cover_letter: bool = False
     posting_id: str = ""  # the job-search posting this project was started from
     created_at: str
@@ -66,7 +67,7 @@ class ProjectMeta(BaseModel):
     last_render: LastRun | None = None
 
 
-EDITABLE_FIELDS = {"name", "company", "role", "url", "status", "notes", "applied_on", "outcome_stage", "template", "cover_letter"}
+EDITABLE_FIELDS = {"name", "company", "role", "url", "status", "notes", "applied_on", "outcome_stage", "template", "style", "cover_letter"}
 
 
 class ProjectError(ValueError):
@@ -185,7 +186,8 @@ class ProjectStore:
         return pid
 
     def create(self, *, job_text: str, company: str = "", role: str = "", name: str = "", url: str = "",
-               template: str = DEFAULT_TEMPLATE, cover_letter: bool = False) -> ProjectMeta:
+               template: str = DEFAULT_TEMPLATE, cover_letter: bool = False,
+               style: dict | None = None) -> ProjectMeta:
         job_text = job_text.strip()
         if len(job_text) < 40:
             raise ProjectError("Paste the full job posting (it looks too short to tailor against).")
@@ -198,6 +200,7 @@ class ProjectStore:
             role=role.strip(),
             url=url.strip(),
             template=template if template in TEMPLATES else DEFAULT_TEMPLATE,
+            style=StyleOptions.from_dict({**(style or {}), "template": template}).to_dict(),
             cover_letter=cover_letter,
             created_at=stamp,
             updated_at=stamp,
@@ -216,6 +219,13 @@ class ProjectStore:
                 raise ProjectError(f"Unknown status '{value}'.")
             if key == "template" and value not in TEMPLATES:
                 raise ProjectError(f"Unknown template '{value}'.")
+            if key == "style":
+                try:
+                    value = validate_style({**(value or {}), "template": (value or {}).get("template")
+                                            or patch.get("template") or data["template"]}).to_dict()
+                except ValueError as exc:
+                    raise ProjectError(str(exc)) from None
+                data["template"] = value["template"]
             if key == "name" and not str(value).strip():
                 raise ProjectError("A project needs a name.")
             if key == "outcome_stage" and (not isinstance(value, int) or isinstance(value, bool)
@@ -224,6 +234,7 @@ class ProjectStore:
             data[key] = value.strip() if isinstance(value, str) else value
         if "outcome_stage" in patch and patch["outcome_stage"] is not None:
             self._apply_outcome(data, patch)
+        data["style"] = {**(data.get("style") or {}), "template": data["template"]}
         data["updated_at"] = now()
         meta = ProjectMeta(**data)
         self._write_meta(meta)
@@ -398,6 +409,7 @@ class ProjectStore:
             url=src.url,
             template=src.template,
             cover_letter=src.cover_letter,
+            style=src.style,
         )
         result = self.get_result(pid)
         if result:
@@ -440,3 +452,8 @@ class ProjectStore:
             pid = self._new_id(meta.get("company", ""), meta.get("role", ""))
         shutil.move(str(src), str(self.root / pid))
         return self.touch(pid, id=pid)
+
+
+def project_style(meta: ProjectMeta) -> StyleOptions:
+    """A project's design options (older projects have only a template)."""
+    return StyleOptions.from_dict({**(meta.style or {}), "template": meta.template})

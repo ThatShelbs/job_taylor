@@ -13,6 +13,7 @@ class NewProject(BaseModel):
     name: str = ""
     url: str = ""
     template: str | None = None
+    style: dict | None = None
     cover_letter: bool | None = None
     generate: bool = False
 
@@ -27,6 +28,7 @@ class ProjectPatch(BaseModel):
     applied_on: str | None = None
     outcome_stage: int | None = None
     template: str | None = None
+    style: dict | None = None
     cover_letter: bool | None = None
 
 
@@ -36,6 +38,7 @@ class TextBody(BaseModel):
 
 class RenderBody(BaseModel):
     template: str | None = None
+    style: dict | None = None
 
 
 class ResumeConfirm(BaseModel):
@@ -135,5 +138,6 @@ class ImportUrlBody(BaseModel):
 class TailorBody(BaseModel):
     generate: bool = True
     template: str | None = None
+    style: dict | None = None
     cover_letter: bool | None = None
     skip_verify: bool = False

@@ -59,7 +59,7 @@ export function PreviewPane({
       </div>
       <div className="paper-canvas rounded-xl border p-4 sm:p-6">
         {mode === "live" && draft ? (
-          <ResumePaper draft={draft} template={project.template} />
+          <ResumePaper draft={draft} look={project.resolved_style} />
         ) : pdfUrl ? (
           <PdfPreview url={pdfUrl} />
         ) : draft ? (
@@ -67,7 +67,7 @@ export function PreviewPane({
             <Callout tone="warning" title="No PDF for this version">
               {wordAvailable ? "Re-render to create one." : "PDF export needs Microsoft Word. Showing the live draft instead."}
             </Callout>
-            <ResumePaper draft={draft} template={project.template} />
+            <ResumePaper draft={draft} look={project.resolved_style} />
           </div>
         ) : (
           <div className="flex aspect-[8.5/11] items-center justify-center rounded-sm border border-dashed bg-background/60 text-sm text-muted-foreground">

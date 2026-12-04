@@ -131,7 +131,8 @@ python -m job_taylor.pipeline   # or the installed command: job-taylor-generate
 |------|--------------|
 | `--job PATH` | Tailor to this posting instead of the newest `workspace/input/in_job*` file |
 | `--profile`, `--resume`, `--fact-bank`, `--deny` | Use these input files instead of the defaults |
-| `--template {classic,modern,compact}` | Resume layout (default: classic) |
+| `--template KEY` | Resume layout: classic, modern, compact, executive, minimal, technical, early_career, traditional, hybrid (default: classic, or the `--style-json` template) |
+| `--style-json FILE` | Design options as JSON (`StyleOptions` in `pipeline/render/templates.py`): ink, font, heading rule, density, page target, sections (order, visibility, standard labels), skills layout, bullets per role, summary length. Invalid values are ignored with a warning |
 | `--cover-letter` | Also write a cover letter, held to the same citation and never-claim checks |
 | `--no-analysis` | Skip the posting-analysis call and the one-time redraft (fewer Claude calls) |
 | `--extra-context FILE` | Your own notes for this application (the web app passes interview answers this way); treated as source material |

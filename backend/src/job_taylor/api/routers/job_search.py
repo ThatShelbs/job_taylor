@@ -470,8 +470,9 @@ def tailor(ctx: Ctx, pid: str, body: TailorBody):
     s = ctx.settings()
     meta = ctx.store.create(
         job_text="\n".join(header) + "\n\n" + text, company=rec["company"], role=rec["title"], url=rec.get("apply_url") or rec.get("url", ""),
-        template=body.template or s.default_template,
+        template=body.template or (body.style or {}).get("template") or s.default_template,
         cover_letter=s.cover_letter_default if body.cover_letter is None else body.cover_letter,
+        style=s.style_for_new(body.template, body.style),
     )
     ctx.store.touch(meta.id, posting_id=pid)
     hints = posting_insights_text(rec)

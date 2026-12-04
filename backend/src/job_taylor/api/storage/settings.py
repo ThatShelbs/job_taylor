@@ -8,7 +8,7 @@ from pathlib import Path
 from pydantic import BaseModel, Field, field_validator
 
 from job_taylor.config import EFFORT, MODEL
-from job_taylor.pipeline.render.templates import DEFAULT_TEMPLATE, TEMPLATES
+from job_taylor.pipeline.render.templates import DEFAULT_TEMPLATE, TEMPLATES, StyleOptions, validate_style
 
 from .fs import atomic_write_text
 
@@ -21,6 +21,9 @@ class Settings(BaseModel):
     effort: str = Field(default_factory=lambda: EFFORT)
     timeout_seconds: int = Field(default=900, ge=60, le=3600)
     default_template: str = DEFAULT_TEMPLATE
+    # Design options new projects start from (ink, font, sections, length...); the
+    # template itself is default_template.
+    default_style: dict = {}
     cover_letter_default: bool = False
     interview_default: bool = False
 
@@ -46,12 +49,32 @@ class Settings(BaseModel):
             raise ValueError(f"unknown template '{v}'")
         return v
 
+    @field_validator("default_style")
+    @classmethod
+    def _style(cls, v: dict) -> dict:
+        return validate_style(v).to_dict() if v else {}
+
+    def style_for_new(self, template: str | None = None, style: dict | None = None) -> dict:
+        """The options a new project starts with: an explicit style, else the saved
+        default, with `template` (or the default template) on top."""
+        base = style if style is not None else self.default_style
+        return StyleOptions.from_dict({**base, "template": template or (style or {}).get("template")
+                                       or self.default_template}).to_dict()
+
 
 def load_settings(path: Path) -> Settings:
     try:
-        return Settings(**json.loads(path.read_text(encoding="utf-8")))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return Settings()
+    try:
+        return Settings(**data)
+    except ValueError:
+        # A hand-edited design default must not wipe every other preference.
+        try:
+            return Settings(**{k: v for k, v in data.items() if k != "default_style"})
+        except ValueError:
+            return Settings()
 
 
 def save_settings(path: Path, settings: Settings) -> None:

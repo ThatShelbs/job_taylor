@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ThemeSegmented } from "@/components/layout/ThemeToggle";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { TemplatePicker } from "@/components/shared/TemplatePicker";
+import { StyleCustomizer } from "@/components/shared/StyleCustomizer";
 import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { api, withToken } from "@/lib/api/client";
 import { keys, useSettings, useSystem } from "@/lib/api/queries";
-import type { ApiKeyStatus, Settings, TemplateKey } from "@/lib/api/types";
+import type { ApiKeyStatus, Settings, StyleOptions, TemplateKey } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 function Row({ title, description, children, className }: { title: string; description?: ReactNode; children: ReactNode; className?: string }) {
@@ -138,8 +138,15 @@ export default function SettingsPage() {
           <Row title="Experience Check-In by default" description="New projects start with the short Experience Check-In (a few questions before generating) switched on.">
             <Switch checked={form.interview_default} onCheckedChange={(v) => setForm({ ...form, interview_default: v })} aria-label="Experience Check-In by default" />
           </Row>
-          <Row title="Default template" description="Used for new projects. Each project can switch anytime.">
-            <TemplatePicker size="sm" value={form.default_template as TemplateKey} onChange={(t) => setForm({ ...form, default_template: t })} />
+          <Row
+            title="Default design"
+            description="Template, ink, font, sections and length new projects start with. Each project can change its own design anytime, or save its design here from the Design tab."
+          >
+            <StyleCustomizer
+              value={{ ...(form.default_style as Partial<StyleOptions>), template: form.default_template as TemplateKey }}
+              onChange={(next) => setForm({ ...form, default_template: next.template, default_style: next })}
+              lengthNote="Used when a new project's resume is generated."
+            />
           </Row>
         </Card>
       )}

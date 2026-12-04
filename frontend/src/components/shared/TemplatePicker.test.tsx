@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TemplatePicker } from "./TemplatePicker";
 
 describe("TemplatePicker", () => {
-  it("shows three templates and reports the choice", async () => {
+  it("shows the nine templates and reports the choice", async () => {
     const onChange = vi.fn();
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -13,7 +13,7 @@ describe("TemplatePicker", () => {
       </QueryClientProvider>,
     );
     const radios = screen.getAllByRole("radio");
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(9);
     expect(radios[0]).toHaveAttribute("aria-checked", "true");
     await userEvent.click(screen.getByText("Modern"));
     expect(onChange).toHaveBeenCalledWith("modern");

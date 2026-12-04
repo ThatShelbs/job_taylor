@@ -15,7 +15,7 @@ import { PostingPanel } from "./components/PostingPanel";
 import { PreviewPane } from "./components/PreviewPane";
 import { ReadyCard } from "./components/ReadyCard";
 import { StatusBanners } from "./components/StatusBanners";
-import { TemplateTab } from "./components/TemplateTab";
+import { DesignTab } from "./components/DesignTab";
 import { TrackingPanel } from "./components/TrackingPanel";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 import { WorkspaceSkeleton } from "./components/WorkspaceSkeleton";
@@ -23,9 +23,8 @@ import { useProjectActions } from "./hooks/useProjectActions";
 import { useWorkspaceDraft } from "./hooks/useWorkspaceDraft";
 import { projectFileUrl } from "@/lib/api/client";
 import { useProject, useProjectFacts, useSystem } from "@/lib/api/queries";
-import { usePatchProject } from "@/lib/api/queries";
 import { isDone } from "@/lib/api/sse";
-import type { JobSummary, ProjectDetail, TemplateKey } from "@/lib/api/types";
+import type { JobSummary, ProjectDetail } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
 
 /** One job application: edit the tailored resume beside its rendered PDF. */
@@ -58,7 +57,6 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
   const { open: openJob } = useJobs();
   const { data: system } = useSystem();
   const { data: facts } = useProjectFacts(pid);
-  const patch = usePatchProject(pid);
 
   const { draft, update, save, saveState, lint, resetSaved } = useWorkspaceDraft(detail);
   const { startJob, duplicate, remove, restoreVersion } = useProjectActions(project, resetSaved);
@@ -73,14 +71,14 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
   const running = !!job && !isDone(job);
 
   const render = useCallback(
-    async (template?: TemplateKey) => {
+    async () => {
       if (!draft) return;
       if (lint?.counts.error) {
         toast.error("Remove the blocked content first", { description: "A line matches your never-claim list." });
         return;
       }
       if (!(await save(draft))) return;
-      startJob.mutate({ kind: "render", template });
+      startJob.mutate({ kind: "render" });
     },
     [draft, lint, save, startJob],
   );
@@ -153,7 +151,7 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
               <Eye /> Preview
             </TabsTrigger>
             <TabsTrigger value="template">
-              <LayoutTemplate /> Template
+              <LayoutTemplate /> Design
             </TabsTrigger>
             <TabsTrigger value="insights" disabled={!draft}>
               <Gauge /> Insights
@@ -183,14 +181,13 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
               {preview}
             </TabsContent>
             <TabsContent value="template" className="mt-0">
-              <TemplateTab
-                value={project.template}
-                disabled={running}
-                onChange={(t) => {
-                  if (t === project.template) return;
-                  patch.mutate({ template: t });
-                  if (draft) render(t);
-                }}
+              <DesignTab
+                project={project}
+                result={result}
+                canRender={!!draft}
+                running={running}
+                onRender={render}
+                onRegenerate={() => setConfirmRegen(true)}
               />
             </TabsContent>
             <TabsContent value="insights" className="mt-0">

@@ -141,6 +141,21 @@ write for the person who owns outcomes, not the person who executes tasks:
   Optimization) and the candidate truly has the skill, write it once as "Search Engine
   Optimization (SEO)" so either form matches.
 
+## Length targets
+
+The input may end with a LENGTH TARGET block: the page target, bullets per recent role,
+and summary sentences the candidate chose in the app. It replaces the 3-5 and 2-4 ranges
+above for this run.
+
+- Hit the bullets-per-role range for the most recent and most relevant roles; older or less
+  related roles still get fewer (1-2). Order each role's bullets most relevant first, so
+  anything trimmed to fit is the weakest.
+- A range is a ceiling for strong material, not a quota. Never invent, split, or stretch a
+  bullet to reach the upper end; if the true material runs out, write fewer.
+- A one-page target means sharper selection, not shorter sentences that lose the metric or
+  the scope. A two-page target is not permission to keep weak duty bullets.
+- The summary sentence count is exact when it says one number, a range otherwise.
+
 ## Bullet craft
 
 - Default shape: strong verb + what you did + how or with what tools + the result or scale,
