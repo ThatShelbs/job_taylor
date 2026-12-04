@@ -45,6 +45,7 @@ def result_to_docx_data(result: dict) -> dict:
         ],
         "skills": result.get("skills") or [],
         "skill_groups": consistent_skill_groups(result.get("skill_groups"), result.get("skills") or []),
+        "extra_sections": result.get("extra_sections") or [],
     }
 
 
@@ -92,6 +93,11 @@ def revalidate_result(result: dict, ctx: dict) -> None:
             if b.get("text", "").strip()
         ]
     result["skills"] = [s.strip() for s in result.get("skills") or [] if s.strip()]
+    result["extra_sections"] = [
+        {**section, "items": [remove_em_dashes(str(i).strip()) for i in section.get("items") or [] if str(i).strip()]}
+        for section in result.get("extra_sections") or []
+        if isinstance(section, dict) and section.get("key")
+    ]
     if result.get("cover_letter"):
         result["cover_letter"] = [
             {"text": remove_em_dashes(p["text"].strip()), "ids": list(p.get("ids") or [])}
@@ -127,7 +133,7 @@ def revalidate_result(result: dict, ctx: dict) -> None:
             warn_unsupported_numbers(p["text"], f"cover letter paragraph {i}", source_text)
 
     violations = find_deny_violations(
-        result["summary"], bullets_by_company, result["skills"], ctx["deny_patterns"]
+        result["summary"], bullets_by_company, result["skills"], ctx["deny_patterns"], result["extra_sections"]
     )
     violations += [
         ("cover letter", pattern, text)

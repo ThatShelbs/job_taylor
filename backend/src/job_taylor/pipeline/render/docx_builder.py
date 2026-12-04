@@ -11,19 +11,47 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
-from .templates import DEFAULT_TEMPLATE, RULE_COLOR, TEMPLATES, TemplateSpec, get_template
+from .templates import TemplateSpec, resolve_style, tint
 
 
-def _set_bottom_border(paragraph, color: str = RULE_COLOR, size: int = 6) -> None:
+def _rgb(hex_color: str) -> RGBColor:
+    return RGBColor.from_string(hex_color.upper())
+
+
+def _border(paragraph, side: str, color: str, size: int, val: str = "single", space: int = 2) -> None:
     pPr = paragraph._p.get_or_add_pPr()
-    pBdr = OxmlElement("w:pBdr")
-    bottom = OxmlElement("w:bottom")
-    bottom.set(qn("w:val"), "single")
-    bottom.set(qn("w:sz"), str(size))
-    bottom.set(qn("w:space"), "2")
-    bottom.set(qn("w:color"), color)
-    pBdr.append(bottom)
-    pPr.append(pBdr)
+    pBdr = pPr.find(qn("w:pBdr"))
+    if pBdr is None:
+        pBdr = OxmlElement("w:pBdr")
+        pPr.append(pBdr)
+    edge = OxmlElement(f"w:{side}")
+    edge.set(qn("w:val"), val)
+    edge.set(qn("w:sz"), str(size))
+    edge.set(qn("w:space"), str(space))
+    edge.set(qn("w:color"), color)
+    pBdr.append(edge)
+
+
+def _shade(paragraph, fill: str) -> None:
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), fill)
+    paragraph._p.get_or_add_pPr().append(shd)
+
+
+def _set_heading_rule(paragraph, spec: TemplateSpec) -> None:
+    """Paragraph borders and shading only: parsers read the heading text and ignore these."""
+    if spec.rule_style == "none" or not spec.rule_color:
+        return
+    if spec.rule_style == "under":
+        _border(paragraph, "bottom", spec.rule_color, spec.rule_size)
+    elif spec.rule_style == "double":
+        _border(paragraph, "bottom", spec.rule_color, max(spec.rule_size // 2, 2), val="double")
+    elif spec.rule_style == "left_bar":
+        _border(paragraph, "left", spec.ink, max(spec.rule_size, 18), space=6)
+    elif spec.rule_style == "band":
+        _shade(paragraph, tint(spec.ink, 0.86))
 
 
 def _add_hyperlink(paragraph, text: str, url: str) -> None:
@@ -42,11 +70,20 @@ def _add_hyperlink(paragraph, text: str, url: str) -> None:
     paragraph._p.append(link)
 
 
+def _clear_theme_fonts(style) -> None:
+    rpr = style.element.rPr
+    if rpr is None or rpr.rFonts is None:
+        return
+    for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
+        rpr.rFonts.attrib.pop(qn(f"w:{attr}"), None)
+
+
 def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     styles = d.styles
 
     normal = styles["Normal"]
     normal.font.name = spec.font
+    _clear_theme_fonts(normal)
     normal.font.size = Pt(spec.body_size)
     normal.font.color.rgb = RGBColor(0x00, 0x00, 0x00)
     normal.paragraph_format.space_before = Pt(0)
@@ -60,14 +97,14 @@ def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     name_style.font.size = Pt(spec.name_size)
     name_style.font.bold = True
     name_style.font.small_caps = spec.name_small_caps or None
-    name_style.font.color.rgb = spec.ink
+    name_style.font.color.rgb = _rgb(spec.ink)
     name_style.paragraph_format.alignment = align
     name_style.paragraph_format.space_after = Pt(2)
 
     contact_style = styles.add_style("ResumeContact", WD_STYLE_TYPE.PARAGRAPH)
     contact_style.base_style = normal
     contact_style.font.size = Pt(spec.contact_size)
-    contact_style.font.color.rgb = spec.muted
+    contact_style.font.color.rgb = _rgb(spec.muted)
     contact_style.paragraph_format.alignment = align
     contact_style.paragraph_format.space_after = Pt(spec.contact_space_after)
 
@@ -76,13 +113,11 @@ def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     section_style = styles["Heading 1"]
     section_style.base_style = normal
     section_style.font.name = spec.font
-    rfonts = section_style.element.rPr.rFonts
-    for attr in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"):
-        rfonts.attrib.pop(qn(f"w:{attr}"), None)
+    _clear_theme_fonts(section_style)
     section_style.font.italic = False
     section_style.font.size = Pt(spec.section_size)
     section_style.font.bold = True
-    section_style.font.color.rgb = spec.ink
+    section_style.font.color.rgb = _rgb(spec.ink)
     section_style.font.all_caps = spec.section_all_caps or None
     section_style.font.small_caps = spec.section_small_caps or None
     section_style.paragraph_format.space_before = Pt(spec.section_space_before)
@@ -92,7 +127,7 @@ def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     entry_title_style.base_style = normal
     entry_title_style.font.italic = True
     entry_title_style.font.size = Pt(spec.entry_title_size)
-    entry_title_style.font.color.rgb = spec.muted
+    entry_title_style.font.color.rgb = _rgb(spec.muted)
     entry_title_style.paragraph_format.space_after = Pt(3 if spec.body_space_after >= 4 else 1.5)
 
     bullet_style = styles["List Bullet"]
@@ -105,8 +140,7 @@ def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     return {"section": section_style, "entry_title": entry_title_style}
 
 
-def _add_entry_header(d: docx.Document, left_text: str, right_text: str, spec: TemplateSpec | None = None):
-    spec = spec or TEMPLATES[DEFAULT_TEMPLATE]
+def _add_entry_header(d: docx.Document, left_text: str, right_text: str, spec: TemplateSpec):
     p = d.add_paragraph()
     content_width = (
         d.sections[0].page_width - d.sections[0].left_margin - d.sections[0].right_margin
@@ -116,15 +150,14 @@ def _add_entry_header(d: docx.Document, left_text: str, right_text: str, spec: T
     left_run.bold = True
     if right_text:
         right_run = p.add_run(f"\t{right_text}")
-        right_run.font.color.rgb = spec.muted
+        right_run.font.color.rgb = _rgb(spec.muted)
     p.paragraph_format.space_after = Pt(1)
     return p
 
 
-def _new_document(data: dict, spec: TemplateSpec | None = None) -> tuple:
+def _new_document(data: dict, spec: TemplateSpec) -> tuple:
     """Letter-size document with the shared styles and the name/contact
     header, used by both the resume and the cover letter."""
-    spec = spec or TEMPLATES[DEFAULT_TEMPLATE]
     d = docx.Document()
 
     section = d.sections[0]
@@ -164,11 +197,13 @@ def _new_document(data: dict, spec: TemplateSpec | None = None) -> tuple:
             _add_hyperlink(contact_p, text, url)
         else:
             contact_p.add_run(text)
+    if spec.name_rule:
+        _border(contact_p, "bottom", spec.rule_color or tint(spec.ink, 0.72), 4, space=4)
     return d, styles
 
 
-def build_cover_letter_docx(data: dict, paragraphs: list, out_path: Path, template: str | None = None) -> None:
-    d, _styles = _new_document(data, get_template(template))
+def build_cover_letter_docx(data: dict, paragraphs: list, out_path: Path, style=None) -> None:
+    d, _styles = _new_document(data, resolve_style(style))
     d.core_properties.title = f"{data['first_name']} {data['last_name']} - Cover Letter".strip()
     d.add_paragraph(datetime.now().strftime("%B %d, %Y").replace(" 0", " "))
     d.add_paragraph("Dear Hiring Team,")
@@ -180,37 +215,77 @@ def build_cover_letter_docx(data: dict, paragraphs: list, out_path: Path, templa
     d.save(str(out_path))
 
 
-def build_docx(data: dict, out_path: Path, template: str | None = None) -> None:
-    spec = get_template(template)
+
+
+def _skills_paragraphs(d: docx.Document, data: dict, spec: TemplateSpec) -> None:
+    groups = data.get("skill_groups") or []
+    layout = spec.skills_layout
+    if layout in ("grouped_inline", "grouped_stacked") and groups:
+        for i, group in enumerate(groups):
+            last = i == len(groups) - 1
+            if layout == "grouped_inline":
+                p = d.add_paragraph()
+                p.add_run(f"{group['label']}: ").bold = True
+                p.add_run(", ".join(group["skills"]))
+                p.paragraph_format.space_after = Pt(spec.body_space_after if last else 2)
+            else:
+                head = d.add_paragraph()
+                head.add_run(group["label"]).bold = True
+                head.paragraph_format.space_after = Pt(0)
+                head.paragraph_format.keep_with_next = True
+                body = d.add_paragraph(", ".join(group["skills"]))
+                body.paragraph_format.space_after = Pt(4)
+        return
+    separator = " | " if layout == "pipe" else ", "
+    d.add_paragraph(separator.join(data["skills"]))
+
+
+def _extra_items(data: dict, key: str) -> list:
+    for section in data.get("extra_sections") or []:
+        if section.get("key") == key:
+            return [i for i in section.get("items") or [] if str(i).strip()]
+    return []
+
+
+def build_docx(data: dict, out_path: Path, style=None) -> None:
+    """Render the resume. `style` is StyleOptions, its dict form, a bare template
+    key, or a TemplateSpec already resolved (fit-to-page passes one)."""
+    spec = style if isinstance(style, TemplateSpec) else resolve_style(style)
     d, styles = _new_document(data, spec)
 
     def add_heading(text: str) -> None:
         p = d.add_paragraph(text, style=styles["section"])
-        if spec.rule_color:
-            _set_bottom_border(p, spec.rule_color, spec.rule_size)
+        _set_heading_rule(p, spec)
 
-    add_heading("Summary")
-    d.add_paragraph(data["summary"])
+    def summary() -> bool:
+        if not (data.get("summary") or "").strip():
+            return False
+        add_heading(label)
+        d.add_paragraph(data["summary"])
+        return True
 
-    if data.get("education"):
-        add_heading("Education")
+    def education() -> bool:
+        if not data.get("education"):
+            return False
+        add_heading(label)
         for edu in data["education"]:
-            header = " | ".join(
-                part for part in (edu.get("institution"), edu.get("location")) if part
-            )
+            header = " | ".join(part for part in (edu.get("institution"), edu.get("location")) if part)
             _add_entry_header(d, header, edu.get("dates", ""), spec)
             degree_p = d.add_paragraph(edu.get("degree", ""))
             degree_p.paragraph_format.space_after = Pt(6 if spec.body_space_after >= 4 else 3)
+        return True
 
-    if data.get("experience"):
-        add_heading("Experience")
+    def experience() -> bool:
+        if not data.get("experience"):
+            return False
+        add_heading(label)
         for job in data["experience"]:
             place = " | ".join(part for part in (job.get("company"), job.get("location")) if part)
             if spec.entry_layout == "title_first":
                 _add_entry_header(d, job.get("title", "") or place, job.get("dates", ""), spec)
                 company_p = d.add_paragraph()
                 company_run = company_p.add_run(place)
-                company_run.font.color.rgb = spec.accent
+                company_run.font.color.rgb = _rgb(spec.accent)
                 company_run.bold = True
                 company_run.font.size = Pt(spec.entry_title_size)
                 company_p.paragraph_format.space_after = Pt(3)
@@ -222,19 +297,33 @@ def build_docx(data: dict, out_path: Path, template: str | None = None) -> None:
                 p = d.add_paragraph(bullet, style="List Bullet")
                 if i == len(bullets) - 1:
                     p.paragraph_format.space_after = Pt(spec.job_space_after)
+        return True
 
-    if data.get("skills"):
-        add_heading("Skills")
-        if data.get("skill_groups"):
-            for group in data["skill_groups"]:
-                head = d.add_paragraph()
-                head.add_run(group["label"]).bold = True
-                head.paragraph_format.space_after = Pt(0)
-                head.paragraph_format.keep_with_next = True
-                body = d.add_paragraph(spec.skills_separator.join(group["skills"]))
-                body.paragraph_format.space_after = Pt(4)
-        else:
-            d.add_paragraph(spec.skills_separator.join(data["skills"]))
+    def skills() -> bool:
+        if not data.get("skills"):
+            return False
+        add_heading(label)
+        _skills_paragraphs(d, data, spec)
+        return True
+
+    def extra() -> bool:
+        items = _extra_items(data, key)
+        if not items:
+            return False
+        add_heading(label)
+        if key == "languages":
+            d.add_paragraph(", ".join(items))
+            return True
+        for i, item in enumerate(items):
+            p = d.add_paragraph(item, style="List Bullet")
+            if i == len(items) - 1:
+                p.paragraph_format.space_after = Pt(spec.body_space_after + 2)
+        return True
+
+    renderers = {"summary": summary, "education": education, "experience": experience, "skills": skills}
+    for key, label, visible in spec.sections:
+        if visible:
+            renderers.get(key, extra)()
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     d.save(str(out_path))

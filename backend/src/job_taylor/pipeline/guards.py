@@ -177,13 +177,20 @@ def load_deny_patterns(path: Path | None = None) -> list:
     return patterns
 
 
-def find_deny_violations(summary: str, bullets_by_company: dict, skills: list, patterns: list) -> list:
+def find_deny_violations(
+    summary: str, bullets_by_company: dict, skills: list, patterns: list, extra_sections: list | None = None
+) -> list:
     """Return (location, pattern, text) for every prohibited-claim match. Unlike
     the warn_* checks, a hit here is a hard failure: these are T4 claims
     (credentials, role identities, unsupported tools) that must never ship."""
     sections = [("summary", summary)]
     sections += [(f"bullet under {c}", b) for c, bs in bullets_by_company.items() for b in bs]
     sections += [("skills", s) for s in skills]
+    sections += [
+        (section.get("title") or section.get("key", "a section"), item)
+        for section in extra_sections or []
+        for item in section.get("items") or []
+    ]
     return [
         (where, p.pattern, text)
         for where, text in sections

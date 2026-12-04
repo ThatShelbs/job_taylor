@@ -2,6 +2,7 @@
 when it finishes. The one place that knows how to run `python -m job_taylor.pipeline`
 for a project (and for the sample-data seeder)."""
 
+import json
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -9,9 +10,9 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException
 
 from ..storage import credentials
-from ..storage.fs import plain_path, remove_tree
+from ..storage.fs import atomic_write_text, plain_path, remove_tree
 from ..storage.paths import Paths
-from ..storage.projects import ProjectError, file_hash, now, stamp
+from ..storage.projects import ProjectError, file_hash, now, project_style, stamp
 from ..storage.settings import Settings
 from .jobs import Job
 
@@ -29,7 +30,7 @@ def input_hashes(paths: Paths) -> dict[str, str]:
 
 
 def pipeline_command(
-    paths: Paths, *, job_text: Path, out_dir: Path, result_json: Path, template: str,
+    paths: Paths, *, job_text: Path, out_dir: Path, result_json: Path, template: str, style_json: Path | None = None,
     render_json: Path | None = None, model: str | None = None, effort: str | None = None,
     cover_letter: bool = False, extra_context: Path | None = None, posting_insights: Path | None = None,
 ) -> list[str]:
@@ -44,6 +45,7 @@ def pipeline_command(
         "--fact-bank", str(plain_path(paths.fact_bank_path)),
         "--deny", str(plain_path(paths.deny_path)),
         "--template", template,
+        *(["--style-json", str(plain_path(style_json))] if style_json else []),
         "--out-dir", str(plain_path(out_dir)),
         "--result-json", str(plain_path(result_json)),
     ]
@@ -85,8 +87,11 @@ def start_pipeline(ctx: "AppContext", pid: str, *, render: bool) -> Job:
     staging.mkdir()
     ctx.require_inputs()
     d = store.dir(pid)
+    style_json = d / "style.json"
+    atomic_write_text(style_json, json.dumps(project_style(meta).to_dict(), indent=2))
     args = pipeline_command(
         paths, job_text=d / "job.txt", out_dir=staging, result_json=staging / "result.json", template=meta.template,
+        style_json=style_json,
         render_json=d / "result.json" if render else None, model=s.model, effort=s.effort, cover_letter=meta.cover_letter,
         extra_context=d / "interview_notes.txt", posting_insights=d / "posting_insights.txt",
     )

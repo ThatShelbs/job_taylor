@@ -8,7 +8,105 @@ import type { components } from "./schema";
 
 type Schemas = components["schemas"];
 
-export type TemplateKey = "classic" | "modern" | "compact";
+export type TemplateKey =
+  | "classic"
+  | "modern"
+  | "compact"
+  | "executive"
+  | "minimal"
+  | "technical"
+  | "early_career"
+  | "traditional"
+  | "hybrid";
+export type SectionKey =
+  | "summary"
+  | "skills"
+  | "experience"
+  | "education"
+  | "certifications"
+  | "projects"
+  | "awards"
+  | "volunteer"
+  | "publications"
+  | "languages";
+export type RuleStyle = "under" | "double" | "left_bar" | "band" | "none";
+export type SkillsLayout = "comma" | "pipe" | "grouped_inline" | "grouped_stacked";
+export type Density = "comfortable" | "standard" | "compact" | "tight";
+export type PageTarget = "auto" | "1" | "2";
+export type BulletLength = "auto" | "concise" | "standard" | "detailed";
+export type SummaryLength = "short" | "standard";
+
+/** What the user chose on top of a template (pipeline/render/templates.py StyleOptions). */
+export interface StyleOptions {
+  template: TemplateKey;
+  ink: string | null;
+  font: string | null;
+  heading_rule: RuleStyle | null;
+  density: Exclude<Density, "tight">;
+  page_target: PageTarget | null;
+  sections: { key: SectionKey; visible: boolean; label: string | null }[];
+  skills_layout: SkillsLayout | null;
+  bullets_per_role: BulletLength;
+  summary_length: SummaryLength;
+}
+
+/** The exact look one document renders with: the template with every option applied. */
+export interface ResolvedStyle {
+  key: TemplateKey;
+  label: string;
+  font: string;
+  font_stack: string;
+  body_size: number;
+  name_size: number;
+  contact_size: number;
+  section_size: number;
+  entry_title_size: number;
+  ink: string;
+  accent: string;
+  muted: string;
+  rule_color: string | null;
+  rule_size: number;
+  rule_style: RuleStyle;
+  name_rule: boolean;
+  margin_tb: number;
+  margin_lr: number;
+  name_align: "center" | "left";
+  name_small_caps: boolean;
+  section_all_caps: boolean;
+  section_small_caps: boolean;
+  section_space_before: number;
+  section_space_after: number;
+  body_space_after: number;
+  bullet_space_after: number;
+  bullet_indent: number;
+  job_space_after: number;
+  contact_space_after: number;
+  entry_layout: "company_first" | "title_first";
+  skills_layout: SkillsLayout;
+  page_target: PageTarget;
+  density: Density;
+  sections: { key: SectionKey; label: string; visible: boolean }[];
+}
+
+export interface DesignChoices {
+  inks: { key: string; label: string; hex: string }[];
+  fonts: { name: string; stack: string }[];
+  sections: { key: SectionKey; labels: string[] }[];
+  rule_styles: RuleStyle[];
+  skills_layouts: SkillsLayout[];
+  densities: Exclude<Density, "tight">[];
+  page_targets: PageTarget[];
+  bullet_lengths: BulletLength[];
+  bullet_ranges: Record<Exclude<BulletLength, "auto">, string>;
+  summary_lengths: SummaryLength[];
+  min_contrast: number;
+}
+
+export interface ExtraSection {
+  key: SectionKey;
+  title: string;
+  items: string[];
+}
 export type ProjectStatus = "draft" | "applied" | "interviewing" | "offer" | "rejected" | "archived";
 export type JobStatus = "queued" | "running" | "succeeded" | "failed" | "cancelled";
 export type Severity = "error" | "warning" | "info";
@@ -17,6 +115,8 @@ export interface TemplateInfo {
   key: TemplateKey;
   label: string;
   description: string;
+  best_for?: string;
+  spec?: ResolvedStyle;
 }
 
 export interface ApiKeyStatus {
@@ -36,6 +136,7 @@ export interface SystemInfo {
   inputs: { profile: string | null; resume: string | null; fact_bank: number | null; deny_patterns: number };
   onboarding_needed: boolean;
   templates: TemplateInfo[];
+  design?: DesignChoices;
   statuses: ProjectStatus[];
   models: string[];
   efforts: string[];
@@ -88,6 +189,8 @@ export interface Project {
   outcome_stage: number;
   outcome_dates: Record<string, string>;
   template: TemplateKey;
+  style: Partial<StyleOptions>;
+  resolved_style?: ResolvedStyle;
   cover_letter: boolean;
   created_at: string;
   updated_at: string;
@@ -144,6 +247,9 @@ export interface ResumeResult {
   experience: ExperienceEntry[];
   skills: string[];
   skill_groups?: { label: string; skills: string[] }[] | null;
+  extra_sections?: ExtraSection[];
+  style?: Partial<StyleOptions>;
+  applied_density?: Density;
   cover_letter: Bullet[] | null;
   coverage?: { covered: string[]; missing: string[] };
   page_count?: number | null;

@@ -81,3 +81,30 @@ def test_api_project_generate_edit_render(client):
     assert client.get(f"/api/projects/{pid}").status_code == 404
     assert client.post(f"/api/trash/{trash}/restore").status_code == 200
 
+
+
+def test_api_design_defaults_and_project_style(client):
+    system = client.get("/api/system").json()
+    assert len(system["templates"]) == 9 and system["templates"][0]["spec"]["sections"]
+    assert {i["key"] for i in system["design"]["inks"]} >= {"navy", "burgundy"}
+
+    settings = client.get("/api/settings").json()
+    settings.update(default_template="technical", default_style={"ink": "plum", "page_target": "1"})
+    saved = client.put("/api/settings", json=settings).json()
+    assert saved["default_style"]["ink"] == "plum"
+    bad = {**settings, "default_style": {"ink": "#FFFF00"}}
+    assert client.put("/api/settings", json=bad).status_code == 422
+
+    project = client.post("/api/projects", json={"job_text": JOB_TEXT, "company": "Example Co."}).json()["project"]
+    assert project["template"] == "technical"
+    assert project["style"]["ink"] == "plum" and project["style"]["page_target"] == "1"
+    assert project["resolved_style"]["ink"] == "4B2A5C"
+    assert project["resolved_style"]["sections"][1]["label"] == "Technical Skills"
+
+    pid = project["id"]
+    style = {**project["style"], "template": "executive", "sections": [{"key": "education", "visible": False}]}
+    patched = client.patch(f"/api/projects/{pid}", json={"style": style}).json()
+    assert patched["template"] == "executive"
+    assert {"key": "education", "label": "Education", "visible": False} in patched["resolved_style"]["sections"]
+    assert client.patch(f"/api/projects/{pid}", json={"style": {"ink": "#FFFFF0"}}).status_code == 400
+    assert client.patch(f"/api/projects/{pid}", json={"template": "minimal"}).json()["style"]["template"] == "minimal"

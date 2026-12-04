@@ -1533,6 +1533,10 @@ export interface components {
             url: string;
             /** Template */
             template?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: unknown;
+            } | null;
             /** Cover Letter */
             cover_letter?: boolean | null;
             /**
@@ -1693,6 +1697,10 @@ export interface components {
             outcome_stage?: number | null;
             /** Template */
             template?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: unknown;
+            } | null;
             /** Cover Letter */
             cover_letter?: boolean | null;
         };
@@ -1700,6 +1708,10 @@ export interface components {
         RenderBody: {
             /** Template */
             template?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** ResumeConfirm */
         ResumeConfirm: {
@@ -1798,6 +1810,13 @@ export interface components {
              */
             default_template: string;
             /**
+             * Default Style
+             * @default {}
+             */
+            default_style: {
+                [key: string]: unknown;
+            };
+            /**
              * Cover Letter Default
              * @default false
              */
@@ -1827,6 +1846,10 @@ export interface components {
             generate: boolean;
             /** Template */
             template?: string | null;
+            /** Style */
+            style?: {
+                [key: string]: unknown;
+            } | null;
             /** Cover Letter */
             cover_letter?: boolean | null;
             /**

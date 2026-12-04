@@ -122,8 +122,13 @@ to a new folder. Your data is kept outside the code folder, so an update never t
 - **Edit with live guardrails.** Drag bullets to reorder, rewrite freely, and see
   flagged lines while you type. Ctrl+S re-renders the Word and PDF files in seconds,
   with no new Claude call.
-- **Three ATS-safe templates.** Classic, Modern, and Compact are all single column,
-  with standard fonts and nothing in headers or footers. Switching is instant.
+- **Nine ATS-safe templates, then make it yours.** Classic, Modern, Compact, Executive,
+  Minimal, Technical, Early Career, Traditional and Hybrid, each single column with standard
+  fonts and nothing in headers or footers. On top: ink color, font, heading style, spacing,
+  a 1 or 2 page target (spacing tightens to fit; content is never cut), section order and
+  headings, optional Certifications, Projects, Awards, Volunteer, Publications and Languages
+  sections copied word for word from your profile, and how many bullets the next draft
+  writes. Save a design as your default in Settings.
 - **See how well it matches.** Keyword coverage lists the posting's terms that you
   genuinely have, and which of them the resume uses. Missing terms are honest gaps,
   never prompts to claim something new.

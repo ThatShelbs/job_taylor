@@ -13,7 +13,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import type { Profile, ProfileSection } from "@/lib/api/types";
 import { cn, uid } from "@/lib/utils";
 
-const SUGGESTED = ["Leadership", "Projects", "Software/Tools", "Skills", "Recent Awards", "Certifications", "Publications", "Things that make me unique"];
+const SUGGESTED = ["Leadership", "Projects", "Software/Tools", "Skills", "Recent Awards", "Certifications", "Publications", "Volunteer Experience", "Languages", "Things that make me unique"];
 const SKILL_SECTIONS = new Set(["software/tools", "software / tools", "tools", "skills"]);
 
 function SectionCard({

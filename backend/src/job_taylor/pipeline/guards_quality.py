@@ -139,15 +139,22 @@ def _end_year(dates: str, this_year: int) -> int | None:
     return max(years) if years else None
 
 
-def limit_bullets_by_recency(bullets_by_company: dict, jobs: list, this_year: int) -> dict:
-    """Cap bullets per role: recent roles keep up to 5, roles that ended 12+ years ago keep
-    2. Bullets arrive ordered most relevant first, so trimming keeps the best. An employer
+def limit_bullets_by_recency(
+    bullets_by_company: dict,
+    jobs: list,
+    this_year: int,
+    max_recent: int = MAX_RECENT_BULLETS,
+    max_old: int = MAX_OLD_BULLETS,
+) -> dict:
+    """Cap bullets per role: recent roles keep up to `max_recent` (5 by default), roles that
+    ended 12+ years ago keep `max_old` (2). The caps follow the chosen length setting.
+    Bullets arrive ordered most relevant first, so trimming keeps the best. An employer
     is never dropped entirely."""
     dates = {job["company"]: job.get("dates", "") for job in jobs}
     trimmed = {}
     for company, bullets in bullets_by_company.items():
         end = _end_year(dates.get(company, ""), this_year)
-        cap = MAX_OLD_BULLETS if end is not None and this_year - end >= OLD_ROLE_YEARS else MAX_RECENT_BULLETS
+        cap = max_old if end is not None and this_year - end >= OLD_ROLE_YEARS else max_recent
         if len(bullets) > cap:
             print(f"  Trimmed {company} from {len(bullets)} to {cap} bullets (recency weighting).")
         trimmed[company] = bullets[:cap]

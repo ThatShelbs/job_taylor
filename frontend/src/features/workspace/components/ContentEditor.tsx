@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { AutoTextarea } from "@/components/ui/input";
 import { ExperienceCard } from "./editor/ExperienceCard";
+import { ExtraSectionsEditor } from "./editor/ExtraSectionsEditor";
 import { IssueBadge } from "./editor/IssueBadge";
 import { SkillsEditor } from "./editor/SkillsEditor";
 import type { Draft, Update } from "../draft";
@@ -42,6 +43,8 @@ export function ContentEditor({
       ))}
 
       <SkillsEditor draft={draft} update={update} lint={lint} />
+
+      <ExtraSectionsEditor draft={draft} update={update} />
 
       {draft.cover_letter && (
         <Card className="p-4">

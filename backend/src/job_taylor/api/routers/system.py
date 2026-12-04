@@ -11,7 +11,7 @@ from datetime import datetime
 from fastapi import APIRouter, HTTPException
 
 from job_taylor import __version__
-from job_taylor.pipeline.render.templates import TEMPLATES
+from job_taylor.pipeline.render.templates import TEMPLATES, design_choices, resolve_style, spec_to_dict
 
 from ..context import Ctx
 from ..schemas import OpenFolderBody
@@ -57,8 +57,11 @@ def system(ctx: Ctx):
         },
         "onboarding_needed": not (pp and rp),
         "templates": [
-            {"key": t.key, "label": t.label, "description": t.description} for t in TEMPLATES.values()
+            {"key": t.key, "label": t.label, "description": t.description, "best_for": t.best_for,
+             "spec": spec_to_dict(resolve_style(t.key))}
+            for t in TEMPLATES.values()
         ],
+        "design": design_choices(),
         "statuses": STATUSES,
         "models": MODEL_CHOICES,
         "efforts": EFFORT_CHOICES,

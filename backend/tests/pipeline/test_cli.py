@@ -13,6 +13,7 @@ import pytest
 
 from job_taylor.claude_cli import clean_subprocess_env
 from job_taylor.layout import REPO_ROOT
+from job_taylor.pipeline.sources import read_docx_text
 from job_taylor.sample_data import demo_data
 from support import DENY_FIXTURE, EXAMPLES_DIR, write_docx
 
@@ -205,3 +206,32 @@ def test_no_analysis_flag_skips_the_extra_calls(tmp_path, inputs, fake_claude_en
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "Reading the posting" not in proc.stdout
     assert json.loads(result_json.read_text(encoding="utf-8"))["requirements"] == []
+
+
+def test_render_json_with_style_json(workspace, tmp_path):
+    result = json.loads(json.dumps(demo_data.DEMO_RESULT))
+    result["extra_sections"] = [{"key": "certifications", "title": "Certifications", "items": ["Tableau Desktop Specialist — 2019"]}]
+    rp = tmp_path / "result.json"
+    rp.write_text(json.dumps(result), encoding="utf-8")
+    style = tmp_path / "style.json"
+    style.write_text(json.dumps({"template": "hybrid", "ink": "#FFFF00", "sections": [{"key": "summary", "visible": False}]}),
+                     encoding="utf-8")
+    out = tmp_path / "out"
+    proc = render(workspace, rp, out, "--style-json", str(style))
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    saved = json.loads(rp.read_text(encoding="utf-8"))
+    assert saved["template"] == "hybrid" and saved["style"]["ink"] is None
+    assert any("style option ignored" in w and "too light" in w for w in saved["warnings"])
+    assert saved["extra_sections"][0]["items"] == ["Tableau Desktop Specialist, 2019"], "em dashes are cleaned in extra sections too"
+    text = read_docx_text(next(out.glob("out_resume_*.docx")))
+    assert "Core Competencies" in text and "Tableau Desktop Specialist, 2019" in text and "Summary" not in text.split("\n")
+
+
+def test_render_json_blocks_never_claim_hits_in_extra_sections(workspace, tmp_path):
+    result = json.loads(json.dumps(demo_data.DEMO_RESULT))
+    result["extra_sections"] = [{"key": "certifications", "title": "Certifications",
+                                 "items": ["AWS certified solutions architect"]}]
+    rp = tmp_path / "result.json"
+    rp.write_text(json.dumps(result), encoding="utf-8")
+    proc = render(workspace, rp, tmp_path / "out")
+    assert proc.returncode != 0 and "PROHIBITED CLAIM" in proc.stdout

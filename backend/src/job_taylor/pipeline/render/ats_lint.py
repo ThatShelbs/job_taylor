@@ -7,16 +7,23 @@ from pathlib import Path
 import docx
 
 from ..runtime import warn
+from .templates import TemplateSpec, resolve_style
 
 # "Jan 2020", "January 2020", "01/2020", "2020", with an optional "- Present" style end.
 _DATE_TOKEN = r"(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?\d{4}"
 DATE_RANGE_RE = re.compile(
     rf"^{_DATE_TOKEN}(?:\s*(?:-|–|to)\s*(?:{_DATE_TOKEN}|Present|Current))?$", re.IGNORECASE
 )
-HEADINGS = ("Summary", "Experience", "Skills")
+# Sections an ATS looks for by heading; the label is whatever the user picked.
+CORE_SECTIONS = ("summary", "experience", "skills")
 
 
-def lint_docx(path: Path, data: dict) -> None:
+def _labels(spec: TemplateSpec | None) -> dict:
+    spec = spec or resolve_style(None)
+    return {key: (label, visible) for key, label, visible in spec.sections}
+
+
+def lint_docx(path: Path, data: dict, spec: TemplateSpec | None = None) -> None:
     """Structure checks on the .docx: no tables or images, real headings, parseable dates."""
     d = docx.Document(str(path))
     if d.tables:
@@ -28,7 +35,12 @@ def lint_docx(path: Path, data: dict) -> None:
             warn("the resume has header/footer text; some ATS parsers skip headers and footers.")
 
     headings = {p.text.strip() for p in d.paragraphs if p.style.name.startswith("Heading")}
-    missing = [h for h in HEADINGS if h not in headings and _expects(h, data)]
+    labels = _labels(spec)
+    if data.get("experience") and not labels["experience"][1]:
+        warn("the Experience section is hidden; screeners and parsers expect one.")
+    missing = [
+        labels[k][0] for k in CORE_SECTIONS if labels[k][1] and data.get(k) and labels[k][0] not in headings
+    ]
     if missing:
         warn(f"section heading(s) {', '.join(missing)} are not real Word headings, so a parser may not find them.")
 
@@ -40,12 +52,7 @@ def lint_docx(path: Path, data: dict) -> None:
             warn(f"dates '{dates}' for {job.get('company', 'a role')} aren't in a standard 'Mon YYYY - Mon YYYY' form.")
 
 
-def _expects(heading: str, data: dict) -> bool:
-    key = {"Summary": "summary", "Experience": "experience", "Skills": "skills"}[heading]
-    return bool(data.get(key))
-
-
-def lint_pdf_text(path: Path, data: dict) -> None:
+def lint_pdf_text(path: Path, data: dict, spec: TemplateSpec | None = None) -> None:
     """Round-trip the PDF through a text extractor, as an ATS would, and confirm the key
     fields survive and read in order (name before email before the first heading)."""
     try:
@@ -68,6 +75,9 @@ def lint_pdf_text(path: Path, data: dict) -> None:
         company = job.get("company", "")
         if company and company.lower() not in flat.lower():
             warn(f"employer '{company}' was not found in the PDF's extracted text.")
-    positions = [flat.lower().find(h.lower()) for h in ("summary", "experience")]
-    if all(p >= 0 for p in positions) and positions != sorted(positions):
-        warn("the PDF's text order is scrambled (Experience appears before Summary).")
+    # The first two visible core sections must read back in the order they were laid out.
+    order = [(key, label) for key, label, visible in (spec or resolve_style(None)).sections
+             if visible and key in ("summary", "experience") and data.get(key)]
+    positions = [flat.lower().find(label.lower()) for _, label in order]
+    if len(order) == 2 and all(p >= 0 for p in positions) and positions != sorted(positions):
+        warn(f"the PDF's text order is scrambled ({order[1][1]} appears before {order[0][1]}).")

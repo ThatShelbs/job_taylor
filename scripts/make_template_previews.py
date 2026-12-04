@@ -1,5 +1,5 @@
 """
-Render the three resume templates with the fictional demo persona and save
+Render every resume template with the fictional demo persona and save
 the top of page one as PNG thumbnails for the template picker
 (frontend/public/templates/<key>.png). Needs Microsoft Word (for the
 PDF) plus pypdfium2 and Pillow (the backend[dev] extra). Re-run after changing

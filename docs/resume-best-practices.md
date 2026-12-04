@@ -121,6 +121,30 @@ how ATS text-extraction actually works)
 - Standard fonts (e.g., Calibri, Arial, Times New Roman), simple bullet characters, and
   a .docx or text-extractable PDF rather than a flattened image/design-tool export.
 
+## Design and customization
+
+What the templates and design options rest on, and what is only convention.
+
+- **Evidence-backed:** the page target default (one page under ~10 years of experience, two
+  at 10+; ResumeGo, n=7,712) and that fit-to-page only tightens spacing, never cuts strong
+  material. Section order options exist so the strongest, most relevant material sits
+  where recruiters look first (TheLadders eye-tracking): Education first for new graduates
+  (Early Career), Skills before Experience for keyword-heavy technical roles and career
+  changers (Technical, Hybrid), Experience straight after the Summary for everyone else.
+- **ATS mechanics (above):** every template and option stays single column with no tables,
+  text boxes, icons or header/footer content. Heading rules and bands are paragraph borders
+  and shading, which text extraction ignores. Fonts are limited to standard Office fonts.
+  Heading names are limited to conventional variants ("Professional Experience", "Core
+  Competencies") that parsers and recruiters pattern-match on.
+- **Convention, not research:** ink color, font choice, density and the per-template look.
+  No traceable study ties a color or font to callbacks; the content-mill statistics on this
+  are excluded for the reasons at the top of this file. The rules applied are legibility
+  rules: inks must reach WCAG AA contrast (4.5:1) on white so they print and photocopy,
+  body text never drops below 10 pt, margins never below 0.5 in.
+- **Optional sections** (Certifications, Projects, Awards, Volunteer, Publications,
+  Languages) are copied word for word from the candidate's own profile and prior resume, so
+  they add no new claims; the never-claim list still applies to every line.
+
 ## How the generator uses this
 
 The tailoring rules the model actually sees live in

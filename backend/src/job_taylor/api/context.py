@@ -13,13 +13,14 @@ from fastapi import Depends, HTTPException, Request
 from ..pipeline.factbank import snap_employer
 from ..pipeline.guards import load_deny_patterns
 from ..pipeline.parsing import parse_prior_resume
+from ..pipeline.render.templates import resolve_style, spec_to_dict
 from ..pipeline.sources import read_docx_text
 from .services.claude_status import ClaudeStatus
 from .services.jobs import JobManager
 from .services.pipeline_runner import input_hashes
 from .storage import facts as facts_mod
 from .storage.paths import Paths
-from .storage.projects import ProjectStore, file_hash
+from .storage.projects import ProjectStore, file_hash, project_style
 from .storage.settings import Settings, load_settings
 
 
@@ -111,6 +112,7 @@ class AppContext:
             changed = [k for k, v in hashes.items() if last.input_hashes.get(k, "") != v]
         return {
             **meta.model_dump(),
+            "resolved_style": spec_to_dict(resolve_style(project_style(meta))),
             "has_result": (d / "result.json").exists(),
             "has_pdf": any(f["name"].endswith(".pdf") and f["name"].startswith("out_resume_") for f in outputs),
             "inputs_changed": changed,

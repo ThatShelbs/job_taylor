@@ -19,6 +19,7 @@ Usage:
 """
 
 import argparse
+import json
 import shutil
 import sys
 import tempfile
@@ -33,10 +34,10 @@ from .generate import generate
 from .guards import load_deny_patterns
 from .outputs import display_path, slugify_name, write_outputs
 from .parsing import parse_applicant_info, parse_prior_resume, parse_profile_skills
-from .render.templates import DEFAULT_TEMPLATE, TEMPLATES
+from .render.templates import DEFAULT_TEMPLATE, TEMPLATES, StyleOptions
 from .report import write_report
 from .result import load_result, result_bullets_by_company, result_citations, revalidate_result, save_result
-from .runtime import WARNINGS, stage
+from .runtime import WARNINGS, stage, warn
 from .sources import JOB_POSTING_EXTS, find_latest, read_docx_text, read_input_text
 
 
@@ -68,8 +69,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--template",
         choices=sorted(TEMPLATES),
-        default=DEFAULT_TEMPLATE,
-        help=f"resume layout (default: {DEFAULT_TEMPLATE})",
+        help=f"resume layout (default: the --style-json template, else {DEFAULT_TEMPLATE})",
+    )
+    parser.add_argument(
+        "--style-json",
+        type=Path,
+        help="design options (ink, font, density, page target, sections, skills layout, length) as JSON",
     )
     parser.add_argument("--out-dir", type=Path, help="where to write outputs (default: workspace/output/)")
     parser.add_argument("--archive-dir", type=Path, help="where superseded outputs go (default: workspace/archive/)")
@@ -157,10 +162,27 @@ def load_context(args: argparse.Namespace) -> dict:
     }
 
 
+def load_style(args: argparse.Namespace) -> tuple[StyleOptions, list]:
+    """--style-json, with --template overriding its template. Anything invalid is
+    dropped (and returned as a problem to warn about) so a bad option never stops a render."""
+    data, problems = {}, []
+    if args.style_json:
+        try:
+            data = json.loads(args.style_json.read_text(encoding="utf-8")) or {}
+        except (OSError, json.JSONDecodeError) as exc:
+            problems.append(f"could not read {args.style_json.name} ({exc}); using the template defaults")
+    if args.template:
+        data = {**data, "template": args.template}
+    style = StyleOptions.from_dict(data, problems)
+    return style, problems
+
+
 def main(argv=None) -> None:
     args = parse_args(argv)
     WARNINGS.clear()
     stage("preparing")
+    args.style, style_problems = load_style(args)
+    args.template = args.style.template
 
     ctx = load_context(args)
     ctx["fact_bank"] = load_fact_bank(ctx["companies"], ctx["fact_bank_path"])
@@ -182,6 +204,8 @@ def main(argv=None) -> None:
         result = generate(args, ctx)
         result["generation_warnings"] = list(WARNINGS)
 
+    for problem in style_problems:  # after revalidation, which starts a fresh warning list
+        warn(f"style option ignored: {problem}.")
     out_dir = args.out_dir or CREATE_DIR
     if args.dry_run:
         print(f"\n--- DRY RUN: nothing archived or written to {out_dir.name}/ ---\n")
@@ -212,7 +236,7 @@ def main(argv=None) -> None:
         )
     else:
         report_path = write_outputs(
-            result, out_dir, args.archive_dir, args.template, args.no_pdf, ctx["fact_bank"]
+            result, out_dir, args.archive_dir, args.style, args.no_pdf, ctx["fact_bank"]
         )
         if args.archive_job and not args.render_json:
             ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)

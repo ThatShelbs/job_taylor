@@ -3,11 +3,17 @@ import { useSystem } from "@/lib/api/queries";
 import type { TemplateKey } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-const FALLBACK = [
+const FALLBACK: { key: TemplateKey; label: string; description: string; best_for?: string }[] = [
   { key: "classic", label: "Classic", description: "Centered navy header and ruled section headings." },
   { key: "modern", label: "Modern", description: "Left-aligned header with a teal accent." },
   { key: "compact", label: "Compact", description: "Serif, tighter spacing for long careers." },
-] as const;
+  { key: "executive", label: "Executive", description: "Georgia serif, burgundy small caps, double rule." },
+  { key: "minimal", label: "Minimal", description: "Black text, no rules or color." },
+  { key: "technical", label: "Technical", description: "Skills up front, projects before education." },
+  { key: "early_career", label: "Early Career", description: "Education first, one page by default." },
+  { key: "traditional", label: "Traditional", description: "Times New Roman, centered capitals, thin rules." },
+  { key: "hybrid", label: "Hybrid", description: "Core competencies after the summary." },
+];
 
 export function TemplatePicker({
   value,
@@ -23,7 +29,7 @@ export function TemplatePicker({
   const { data } = useSystem();
   const templates = data?.templates ?? FALLBACK;
   return (
-    <div role="radiogroup" aria-label="Resume template" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div role="radiogroup" aria-label="Resume template" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       {templates.map((t) => {
         const selected = t.key === value;
         return (
@@ -51,6 +57,7 @@ export function TemplatePicker({
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium">{t.label}</div>
                 {size === "md" && <div className="mt-0.5 text-xs leading-snug text-muted-foreground">{t.description}</div>}
+                {size === "md" && t.best_for && <div className="mt-1 text-[11px] font-medium text-foreground/70">{t.best_for}</div>}
               </div>
               <span
                 className={cn(
