@@ -162,7 +162,8 @@ def _postings_on(client, url: str, company: str, queries: list[str], budget: int
     return out
 
 
-def list_jobs(client, route: dict, company: str, queries: list[str]) -> list[dict]:
+def list_jobs(client, route: dict, company: str, queries: list[str], timeout: int | None = None) -> list[dict]:
+    """`timeout` limits the last-resort Claude call (seconds); None uses the configured default."""
     url = route.get("careers_url", "")
     template = route.get("search_url", "")
     out: dict[str, dict] = {}
@@ -182,7 +183,7 @@ def list_jobs(client, route: dict, company: str, queries: list[str]) -> list[dic
     # Last resort: Claude finds posting URLs with web tools; we read each page ourselves.
     reply = claude.ask(
         LIST_SYSTEM, f"Company: {company}\nCareers page: {url}\nTitles of interest: {', '.join(queries[:6]) or 'any senior role'}",
-        tools=claude.WEB_TOOLS, label=f"Reading {company}'s careers page",
+        tools=claude.WEB_TOOLS, timeout=timeout, label=f"Reading {company}'s careers page",
     )
     jobs = (reply or {}).get("jobs") if isinstance(reply, dict) else None
     if jobs is None and isinstance(reply, dict):  # older reply shape: a bare list of URLs

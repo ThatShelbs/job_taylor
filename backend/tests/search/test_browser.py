@@ -252,3 +252,103 @@ def test_run_search_survives_a_site_whose_browser_fails(tmp_path, monkeypatch):
     report = run.run_search(args, client=client, progress=lambda *_: None)
     assert report["source_counts"].get("linkedin") == 1
     assert any(n.startswith("Indeed (your account) was skipped") and "RuntimeError" in n for n in report["notes"])
+
+
+CLOSED = "Page.goto: Target page, context or browser has been closed"
+
+
+class DyingSession(FakeSession):
+    """Searches fine, then its window is gone: every fetch from the `dies_at`-th on raises."""
+
+    def __init__(self, pages, dies_at=2, close_raises=False):
+        super().__init__(pages)
+        self.dies_at, self.close_raises, self.closed = dies_at, close_raises, 0
+
+    def fetch(self, url):
+        if len(self.calls) + 1 >= self.dies_at:
+            self.calls.append(url)
+            raise RuntimeError(CLOSED)
+        return super().fetch(url)
+
+    def close(self):
+        self.closed += 1
+        if self.close_raises:
+            raise RuntimeError("Browser.close: Connection closed")
+
+
+def run_linkedin_search(tmp_path, monkeypatch, make):
+    """One quick search over a connected LinkedIn account, offline. Returns the report."""
+    from types import SimpleNamespace
+
+    import httpx
+
+    from job_taylor.search import claude as claude_mod
+    from job_taylor.search import run
+    from job_taylor.search.http import Client
+
+    monkeypatch.setattr(claude_mod, "ask", lambda *a, **k: None)
+    AccountState(tmp_path / "accounts.json").mark_connected("linkedin")
+    monkeypatch.setattr(run, "make_session", make)
+    client = Client(cache_dir=None, transport=httpx.MockTransport(lambda r: httpx.Response(404)), sleep=lambda s: None)
+    args = SimpleNamespace(prefs=None, targets=None, routes=None, store=None, cache_dir=None, profile=None, resume=None, fact_bank=None,
+                           count=3, depth="quick", sources="linkedin_account", recency=14, model=None, effort=None,
+                           accounts_dir=str(tmp_path))
+    return run.run_search(args, client=client, progress=lambda *_: None)
+
+
+def test_run_search_reopens_a_closed_window_once_and_retries_the_posting(tmp_path, monkeypatch):
+    first, second, opened = DyingSession([page(LINKEDIN_HTML)]), FakeSession([page(LINKEDIN_HTML)]), []
+
+    def make(site, d):
+        opened.append(site)
+        return first if len(opened) == 1 else second
+
+    report = run_linkedin_search(tmp_path, monkeypatch, make)
+    assert report["source_counts"].get("linkedin") == 1
+    assert opened == ["linkedin", "linkedin"]  # the search, then one reopen
+    assert len(first.calls) == 2 and first.closed == 1  # one search, the detail fetch that raised, then closed
+    assert len(second.calls) == 1 and "/jobs/view/" in second.calls[0]  # the retry went to the new window
+    assert not any("stopped working" in n for n in report["notes"])
+    last = AccountState(tmp_path / "accounts.json").status("linkedin")["last_run"]
+    assert (last["search"], last["detail"]) == (1, 1)
+
+
+def test_run_search_drops_a_site_whose_window_cannot_be_reopened(tmp_path, monkeypatch):
+    first, opened = DyingSession([page(LINKEDIN_HTML)]), []
+
+    def make(site, d):
+        opened.append(site)
+        if len(opened) > 1:
+            raise RuntimeError("BrowserType.launch_persistent_context: Target page, context or browser has been closed")
+        return first
+
+    report = run_linkedin_search(tmp_path, monkeypatch, make)
+    assert report["source_counts"].get("linkedin") == 1
+    assert opened == ["linkedin", "linkedin"]  # one reopen attempt, no more
+    lost = [n for n in report["notes"] if "its browser window stopped working" in n]
+    assert len(lost) == 1 and "LinkedIn" in lost[0] and "RuntimeError" in lost[0]
+    assert first.closed == 1
+    last = AccountState(tmp_path / "accounts.json").status("linkedin")["last_run"]
+    assert last is not None and (last["search"], last["detail"]) == (1, 0)
+
+
+def test_run_search_survives_a_session_whose_close_raises(tmp_path, monkeypatch):
+    # healthy fetches, but close() raises at the end-of-run cleanup
+    healthy = DyingSession([page(LINKEDIN_HTML)], dies_at=99, close_raises=True)
+    report = run_linkedin_search(tmp_path, monkeypatch, lambda site, d: healthy)
+    assert report["source_counts"].get("linkedin") == 1 and healthy.closed == 1
+    assert AccountState(tmp_path / "accounts.json").status("linkedin")["last_run"] is not None
+
+    # a window that dies mid-run and whose close() also raises is still replaced
+    other = tmp_path / "other"
+    other.mkdir()
+    dying, fresh, opened = DyingSession([page(LINKEDIN_HTML)], close_raises=True), FakeSession([page(LINKEDIN_HTML)]), []
+
+    def make(site, d):
+        opened.append(site)
+        return dying if len(opened) == 1 else fresh
+
+    report = run_linkedin_search(other, monkeypatch, make)
+    assert report["source_counts"].get("linkedin") == 1 and dying.closed == 1 and len(fresh.calls) == 1
+    assert not any("stopped working" in n for n in report["notes"])
+    assert AccountState(other / "accounts.json").status("linkedin")["last_run"] is not None
