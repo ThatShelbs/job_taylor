@@ -13,8 +13,9 @@ careers page get one looked up once (`careers_url_checked`). A search run skips 
 (`backfill=False`) to save time; the "Find career pages" job and the standalone discover command do it.
 
 Claude lookups go out in batches of 10, a few at a time. With a `deadline`, batches not started by
-then are skipped: those companies get an unsaved `status="skipped"` record and are looked up next
-run, never saved as "no careers page"."""
+then are skipped, and so are the companies whose answer has not been checked by then (each check
+reads the company's site and may itself ask Claude): those companies get an unsaved
+`status="skipped"` record and are looked up next run, never saved as "no careers page"."""
 
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -172,9 +173,10 @@ def probe_workday(client, company: str) -> tuple[dict, int] | None:
     return None
 
 
-def validate(client, route: dict, company: str) -> int | None:
+def validate(client, route: dict, company: str, timeout: int | None = None) -> int | None:
     """Number of postings the route returns, or None if it returns nothing usable. A Workday board
-    reports its real total; 0 there means the board answered and is empty."""
+    reports its real total; 0 there means the board answered and is empty. `timeout` limits the
+    Claude call a careers-page route may make."""
     conn = connector_for(route)
     if not conn:
         return None
@@ -183,7 +185,8 @@ def validate(client, route: dict, company: str) -> int | None:
             total = workday.board_total(client, route)
             if total is not None:
                 return total
-        jobs = conn.list_jobs(client, route, company, [""] if route["ats"] in ("workday", "eightfold") else [])
+        kw = {"timeout": timeout} if timeout and route["ats"] == "careers_page" else {}
+        jobs = conn.list_jobs(client, route, company, [""] if route["ats"] in ("workday", "eightfold") else [], **kw)
     except (KeyError, ValueError, TypeError):
         return None
     return len(jobs) if jobs or route["ats"] in EMPTY_OK else None
@@ -349,11 +352,16 @@ def discover_routes(client, book: RouteBook, companies: list[dict], *, force: bo
                     if search:
                         rec["search_url"] = search
                     continue
+                if out_of_time(deadline):  # checking each answer takes time too: the rest wait for the next run
+                    skipped += 1
+                    results[c["name"]] = {"name": c["name"], "ats": "", "status": "skipped", "note": SKIPPED_NOTE,
+                                          "careers_url": c.get("careers_url", "")}
+                    continue
                 url = c.get("careers_url") or found_url
                 route = fingerprint(hit.get("ats_url", "")) or (fingerprint_careers_page(client, url) if url else None)
                 method = "claude"
                 if route:
-                    count = validate(client, route, c["name"])
+                    count = validate(client, route, c["name"], call_timeout(deadline))
                     if count:
                         extra = {"careers_url": url, **({"search_url": search} if search else {})}
                         results[c["name"]] = book.set(c["name"], {**route, **extra}, method=method, job_count=count)
@@ -363,7 +371,7 @@ def discover_routes(client, book: RouteBook, companies: list[dict], *, force: bo
                         empty_found.setdefault(c["name"], {**route, "careers_url": url})
                 if url:
                     route = {"ats": "careers_page", "careers_url": url, **({"search_url": search} if search else {})}
-                    count = validate(client, route, c["name"])
+                    count = validate(client, route, c["name"], call_timeout(deadline))
                     if count:
                         results[c["name"]] = book.set(c["name"], route, method="claude", job_count=count,
                                                       note="Read from the page itself; fewer fields than an ATS feed.")

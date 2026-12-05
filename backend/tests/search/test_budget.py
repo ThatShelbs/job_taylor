@@ -125,3 +125,70 @@ def test_a_run_with_no_time_left_still_reports_what_it_found(tmp_path, monkeypat
     assert "company_briefs" not in report["source_counts"]
     assert lines and all(line.startswith("[") for line in lines)  # every progress line carries the elapsed time
     assert {"discovering", "careers_pages", "sweeping"} <= set(report["timings"])
+
+
+def test_discovery_skips_a_company_when_time_runs_out_after_claude_replied(tmp_path, monkeypatch):
+    asked = []
+
+    def fake_ask(system, user, **k):
+        asked.append(k)
+        return {"companies": [{"name": "Nowhere Co", "careers_url": "https://nowhere.example/careers", "ats_url": "",
+                               "search_url": "", "notes": ""}]}
+
+    monkeypatch.setattr(claude_mod, "ask", fake_ask)
+    checks = []
+    # in time when the batch starts, out of time once its answer comes back
+    monkeypatch.setattr(discovery, "out_of_time", lambda deadline: checks.append(deadline) or len(checks) > 1)
+    routes = tmp_path / "routes.json"
+    book = RouteBook(routes)
+    lines: list[str] = []
+    out = discovery.discover_routes(make_client(nothing), book, [{"name": "Nowhere Co"}], progress=lines.append,
+                                    deadline=time.time() + 3600)
+    assert len(asked) == 1 and len(checks) == 2  # Claude was asked; the answer was never checked
+    assert out["Nowhere Co"]["status"] == "skipped" and out["Nowhere Co"]["note"] == discovery.SKIPPED_NOTE
+    assert "nowhere" not in json.dumps(book.routes).lower()  # not remembered as a failure
+    assert not book.recent_failure("Nowhere Co")
+    assert "nowhere" not in json.dumps(RouteBook(routes).routes).lower()  # nor in the saved file
+    assert any("Time ran short: 1 companies" in line for line in lines)
+
+
+def test_careers_page_passes_its_timeout_to_the_last_resort_claude_call(monkeypatch):
+    from job_taylor.search.connectors import careers_page
+
+    asked = []
+    monkeypatch.setattr(claude_mod, "ask", lambda system, user, **k: asked.append(k) or {"jobs": []})
+    route = {"ats": "careers_page", "careers_url": "https://example.test/careers"}
+    assert careers_page.list_jobs(make_client(nothing), route, "Acme", ["Director"], timeout=77) == []
+    assert len(asked) == 1 and asked[0]["timeout"] == 77
+    careers_page.list_jobs(make_client(nothing), route, "Acme", ["Director"])
+    assert asked[1]["timeout"] is None  # no limit given: the configured default applies
+
+
+def test_validate_gives_the_timeout_to_a_careers_page_route_only(monkeypatch):
+    from job_taylor.search.connectors import careers_page, greenhouse
+
+    seen = []
+    monkeypatch.setattr(careers_page, "list_jobs",
+                        lambda client, route, company, queries, **k: seen.append(k) or [{"id": "a"}, {"id": "b"}])
+    page = {"ats": "careers_page", "careers_url": "https://example.test/careers"}
+    assert discovery.validate(make_client(nothing), page, "Acme", 55) == 2
+    assert discovery.validate(make_client(nothing), page, "Acme") == 2
+    assert seen == [{"timeout": 55}, {}]
+
+    calls = []
+
+    def no_timeout_parameter(client, route, company, queries):  # a timeout keyword would be a TypeError
+        calls.append(company)
+        return [{"id": "1"}]
+
+    monkeypatch.setattr(greenhouse, "list_jobs", no_timeout_parameter)
+    assert discovery.validate(make_client(nothing), {"ats": "greenhouse", "token": "acme"}, "Acme", 55) == 1
+    assert calls == ["Acme"]
+
+
+def test_validate_timeout_reaches_claude_through_the_real_careers_page_connector(monkeypatch):
+    asked = []
+    monkeypatch.setattr(claude_mod, "ask", lambda system, user, **k: asked.append(k) or {"jobs": []})
+    page = {"ats": "careers_page", "careers_url": "https://example.test/careers"}
+    assert discovery.validate(make_client(nothing), page, "Acme", 61) is None  # nothing listed
+    assert [k["timeout"] for k in asked] == [61]

@@ -23,7 +23,17 @@ from . import freshness
 from .browser.driver import hydrate_detail, search_site, site_of_source
 from .browser.session import BrowserSession, BrowserUnavailable
 from .browser.state import LABELS, RUN_BUDGET, SITES, AccountState, new_usage, profile_dir
-from .budget import CROSSWALK_BY, DISCOVER_BY, RESEARCH_MIN_LEFT, SHORT_SHORTLIST_AT, SITES_BY, SWEEP_BY, Budget, fmt_seconds
+from .budget import (
+    CROSSWALK_BY,
+    DISCOVER_BY,
+    RESEARCH_MIN_LEFT,
+    SHORT_SHORTLIST_AT,
+    SITES_BY,
+    SWEEP_BY,
+    Budget,
+    call_timeout,
+    fmt_seconds,
+)
 from .candidate import build_candidate
 from .connectors import board_hits, connector_for, roberthalf
 from .connectors.careers_page import search_page
@@ -33,6 +43,7 @@ from .discovery import discover_routes
 from .filters import _anchors, apply_filters
 from .http import Client
 from .ideation import ideate
+from .keep_awake import awake_seconds, keep_awake, slept_seconds
 from .normalize import norm_company
 from .prefs import COUNTS, DEPTHS, Preferences, load_prefs, resolve_min_level
 from .relevance import RoleFamily
@@ -50,6 +61,23 @@ DEPTH = {
 }
 MAX_SHORTLIST = 80
 WIDEN_TO_DAYS = 30
+SLEPT_NOTE_AFTER = 300  # seconds of sleep during a run worth telling the user about
+
+
+def _browser_trouble(exc: Exception) -> str:
+    """One sentence on why a signed-in site's browser could not be used."""
+    if isinstance(exc, BrowserUnavailable):
+        return str(exc)
+    detail = str(exc).splitlines()[0][:160] if str(exc) else "no details"
+    return f"the browser ran into a problem ({exc.__class__.__name__}: {detail})."
+
+
+def _close_quietly(session) -> None:
+    if session is not None and hasattr(session, "close"):
+        try:
+            session.close()
+        except Exception:  # already gone
+            pass
 
 
 def make_session(site: str, accounts_dir):
@@ -86,7 +114,7 @@ def _trouble_text(trouble: list[tuple[str, str]]) -> str:
 
 
 def pull_company_detail(client, route: dict, name: str, titles: list[str], origin: str, cluster: str = "",
-                        family: RoleFamily | None = None) -> dict:
+                        family: RoleFamily | None = None, timeout: int | None = None) -> dict:
     """Everything one company's pull learned: on-role postings (`jobs`), an error, how many listings were
     not the wanted role (`off_role`, with a few `off_role_samples`), the board's own `board_total` when it
     reports one, and `blocked`: the site could not be read, which is not the same as having no openings."""
@@ -98,7 +126,9 @@ def pull_company_detail(client, route: dict, name: str, titles: list[str], origi
         return out
     with client.watch() as w:
         try:
-            jobs = conn.list_jobs(client, route, name, titles)
+            # only the careers-page reader may call Claude, so only it takes a per-call time limit
+            kw = {"timeout": timeout} if timeout and route.get("ats") == "careers_page" else {}
+            jobs = conn.list_jobs(client, route, name, titles, **kw)
         except (KeyError, ValueError, TypeError) as exc:
             out["err"] = f"{exc.__class__.__name__}: {exc}"
             return out
@@ -115,9 +145,9 @@ def pull_company_detail(client, route: dict, name: str, titles: list[str], origi
 
 
 def pull_company(client, route: dict, name: str, titles: list[str], origin: str, cluster: str = "",
-                 family: RoleFamily | None = None) -> tuple[list[dict], str, int]:
+                 family: RoleFamily | None = None, timeout: int | None = None) -> tuple[list[dict], str, int]:
     """(on-role postings, error, how many listed postings were not the wanted role)."""
-    d = pull_company_detail(client, route, name, titles, origin, cluster, family)
+    d = pull_company_detail(client, route, name, titles, origin, cluster, family, timeout)
     return d["jobs"], d["err"], d["off_role"]
 
 
@@ -147,6 +177,7 @@ def _reject(p: dict, reason: str, evidence: str) -> dict:
 
 def run_search(args, client: Client | None = None, progress=print) -> dict:
     t0 = time.time()
+    awake0 = awake_seconds()
     budget = Budget(getattr(args, "budget_seconds", None), start=t0)
     say = progress
 
@@ -306,16 +337,11 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
             found, note = search_site(site, sessions[site], accounts, expand_queries(prefs, cand, "quick")[:RUN_BUDGET["search"]],
                                       prefs.recency_days, usage=usage[site], progress=progress, model=args.model, effort=args.effort)
         except Exception as exc:  # one site's browser trouble never costs the whole run
-            reason = str(exc) if isinstance(exc, BrowserUnavailable) else \
-                f"the browser ran into a problem ({exc.__class__.__name__}: {str(exc).splitlines()[0][:160] if str(exc) else 'no details'})."
+            reason = _browser_trouble(exc)
             report["notes"].append(f"{LABELS[site]} (your account) was skipped: {reason}")
             warn(f"{LABELS[site]} (your account) was skipped: {reason}")
             progress(f"{LABELS[site]}: skipped, {reason}")
-            if (s := sessions.pop(site, None)) is not None and hasattr(s, "close"):
-                try:
-                    s.close()
-                except Exception:  # pragma: no cover - already gone
-                    pass
+            _close_quietly(sessions.pop(site, None))
             continue
         hits += found
         if note:
@@ -347,9 +373,15 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
             new_names = []
         extra = discover_routes(client, book, new_names, model=args.model, effort=args.effort, progress=progress,
                                 backfill=False, deadline=budget.deadline(CROSSWALK_BY)) if new_names else {}
+        cross_deadline = budget.deadline(CROSSWALK_BY)
+        unread = 0  # companies whose postings were not pulled because the phase ran out of time
         for name, route in extra.items():
             if route.get("status") in ("resolved", "empty"):
-                jobs, err, off = pull_company(client, route, name, queries, "board", family=family)
+                if budget.past(CROSSWALK_BY):
+                    unread += 1
+                    continue
+                jobs, err, off = pull_company(client, route, name, queries, "board", family=family,
+                                              timeout=call_timeout(cross_deadline))
                 off_role_total += off
                 pools.setdefault(norm_company(name), []).extend(jobs)
                 report["coverage"].append({"company": name, "origin": "board", "ats": route.get("ats", ""), "count": len(jobs),
@@ -359,9 +391,18 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
         for h in hits:  # a board hit's apply link may reveal the employer's ATS directly
             key = norm_company(h["company"])
             if key not in pools and (r := route_from_links(h)):
-                jobs, _, off = pull_company(client, r, h["company"], queries, "board", family=family)
+                if budget.past(CROSSWALK_BY):
+                    pools[key] = []
+                    unread += 1
+                    continue
+                jobs, _, off = pull_company(client, r, h["company"], queries, "board", family=family,
+                                            timeout=call_timeout(cross_deadline))
                 off_role_total += off
                 pools[key] = jobs
+        if unread:
+            report["notes"].append(f"Time ran short, so {unread} companies first seen on job boards were not read; "
+                                   "their leads are kept as board listings.")
+            progress(f"Time ran short: {unread} companies from job boards were not read.")
         matched, leads = crosswalk(hits, pools)
         progress(f"Job boards: {len(hits)} leads, {len(matched)} matched to careers pages, {len(leads)} board-only")
         have = {p['id'] for p in pool}
@@ -403,6 +444,46 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
         report["notes"].append(f"Time ran short, so {count} postings were read closely instead of {k}.")
         k = count
     t = time.time()
+    reopened: set[str] = set()
+
+    def site_detail(site: str, p: dict) -> None:
+        """Open one shortlisted posting in a signed-in window. A window that has closed (the computer
+        slept, Chrome was shut) is reopened once per run; after that the site is dropped and its
+        postings are read without their full text. Never raises."""
+        for _attempt in (1, 2):
+            try:
+                hydrate_detail(site, sessions[site], accounts, p, usage.get(site))
+                return
+            except Exception as exc:
+                _close_quietly(sessions.pop(site, None))
+                reason = _browser_trouble(exc)
+                if site not in reopened:
+                    reopened.add(site)
+                    try:
+                        sessions[site] = make_session(site, accounts_dir)
+                        progress(f"{LABELS[site]}: the browser window had closed; opened it again")
+                        continue
+                    except Exception as again:
+                        reason = _browser_trouble(again)
+                note = (f"{LABELS[site]} (your account): its browser window stopped working, so its remaining postings "
+                        f"were read without their full text. {reason[:1].upper()}{reason[1:]}")
+                report["notes"].append(note)
+                warn(note)
+                progress(f"{LABELS[site]}: browser window lost, carrying on without it")
+                return
+
+    def detail(p: dict) -> None:
+        """Fill in one shortlisted posting's full text from wherever it lives. Never raises."""
+        try:
+            conn = connector_for(p.get("route") or {})
+            if conn and p.get("needs_detail"):
+                conn.hydrate(client, p["route"], p)
+            elif p.get("aggregator_only") and not p.get("description_text") and (site := site_of_source(p["source"])) in sessions:
+                site_detail(site, p)
+            elif p.get("aggregator_only") and p["source"] == "linkedin" and prefs.linkedin_direct and not p.get("description_text"):
+                board_hits.linkedin_detail(client, p)
+        except Exception as exc:  # one unreadable posting never costs the whole run
+            warn(f"Could not read the full posting for {p.get('company', '')}: {p.get('title', '')} ({exc.__class__.__name__}).")
 
     for window in windows:
         window_used = window
@@ -423,13 +504,7 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
         # fetch full descriptions only for the shortlist, then re-check what descriptions reveal
         to_score: list[tuple[dict, list[str]]] = []
         for p, flags in shortlist:
-            conn = connector_for(p.get("route") or {})
-            if conn and p.get("needs_detail"):
-                conn.hydrate(client, p["route"], p)
-            elif p.get("aggregator_only") and not p.get("description_text") and (site := site_of_source(p["source"])) in sessions:
-                hydrate_detail(site, sessions[site], accounts, p, usage.get(site))
-            elif p.get("aggregator_only") and p["source"] == "linkedin" and prefs.linkedin_direct and not p.get("description_text"):
-                board_hits.linkedin_detail(client, p)
+            detail(p)
             v = apply_filters(p, prefs, now, window)
             if v.ok:
                 to_score.append((p, v.flags))
@@ -454,7 +529,11 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
         for p in ranked:
             if len(results) >= count:
                 break
-            verify_posting(client, p)
+            try:
+                verify_posting(client, p)
+            except Exception as exc:  # could not check: kept, shown as unconfirmed
+                p["verified"], p["last_verified_at"] = "unconfirmed", _now().isoformat(timespec="seconds")
+                warn(f"Could not re-check {p.get('company', '')}: {p.get('title', '')} ({exc.__class__.__name__}).")
             if p["verified"] == "closed":
                 rejected[p["id"]] = _reject(p, "closed", "The posting is no longer live at its source.")
                 scored.pop(p["id"], None)
@@ -468,10 +547,13 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
 
     phase_done("scoring", "Scoring and verifying", t)
     for s in sessions.values():
-        if hasattr(s, "close"):
-            s.close()
+        _close_quietly(s)
     for site, used in usage.items():
         accounts.record_run(site, used)
+    if (slept := slept_seconds(t0, awake0)) > SLEPT_NOTE_AFTER:
+        report["notes"].append(f"The computer was asleep for about {fmt_seconds(slept)} during this search, so it took far longer "
+                               "than usual and some steps were cut short. Searches now ask Windows to stay awake, but closing "
+                               "a laptop lid still puts it to sleep.")
 
     # -- a sourced brief on the companies behind the results -------------------------------------
     if results and prefs.depth != "quick" and budget.left_share() < RESEARCH_MIN_LEFT:
@@ -524,7 +606,8 @@ def main(argv=None) -> int:
     ap.add_argument("--budget-seconds", type=int, help="trim optional work so the run ends within about this many seconds")
     args = ap.parse_args(argv)
     stage("preparing")
-    report = run_search(args)
+    with keep_awake():  # an idle-sleeping PC freezes the run and kills its browser windows
+        report = run_search(args)
     Path(args.out).write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     stage("done")
     print(f"Done: {len(report['results'])} postings, {len(report['rejected'])} rejected, {report['timings']['total']}s.")
