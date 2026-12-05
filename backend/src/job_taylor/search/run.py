@@ -305,9 +305,17 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
             sessions[site] = make_session(site, accounts_dir)
             found, note = search_site(site, sessions[site], accounts, expand_queries(prefs, cand, "quick")[:RUN_BUDGET["search"]],
                                       prefs.recency_days, usage=usage[site], progress=progress, model=args.model, effort=args.effort)
-        except BrowserUnavailable as exc:
-            report["notes"].append(f"{LABELS[site]} (your account) was skipped: {exc}")
-            sessions.pop(site, None)
+        except Exception as exc:  # one site's browser trouble never costs the whole run
+            reason = str(exc) if isinstance(exc, BrowserUnavailable) else \
+                f"the browser ran into a problem ({exc.__class__.__name__}: {str(exc).splitlines()[0][:160] if str(exc) else 'no details'})."
+            report["notes"].append(f"{LABELS[site]} (your account) was skipped: {reason}")
+            warn(f"{LABELS[site]} (your account) was skipped: {reason}")
+            progress(f"{LABELS[site]}: skipped, {reason}")
+            if (s := sessions.pop(site, None)) is not None and hasattr(s, "close"):
+                try:
+                    s.close()
+                except Exception:  # pragma: no cover - already gone
+                    pass
             continue
         hits += found
         if note:

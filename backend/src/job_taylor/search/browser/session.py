@@ -6,7 +6,10 @@ slowly. Playwright is imported lazily so the rest of the engine (and the tests) 
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .playwright_pool import BrowserUnavailable, acquire, release
 from .state import human_delay, tripped
+
+__all__ = ["BrowserSession", "BrowserUnavailable", "Page"]
 
 # A cookie that only exists once you are signed in (LinkedIn can land on many pages after login).
 SESSION_COOKIES = {"linkedin": "li_at"}
@@ -20,10 +23,6 @@ class Page:
     links: list[str] = field(default_factory=list)
 
 
-class BrowserUnavailable(RuntimeError):
-    pass
-
-
 class BrowserSession:
     """Context manager. `fetch(url)` loads one page like a person would: wait, scroll, read."""
 
@@ -32,28 +31,27 @@ class BrowserSession:
         self._pw = self._ctx = self._page = None
 
     def __enter__(self):
-        try:
-            from playwright.sync_api import sync_playwright
-        except ImportError as exc:  # pragma: no cover - depends on the install
-            raise BrowserUnavailable("Playwright is not installed. Run: pip install -e backend") from exc
         self.profile.mkdir(parents=True, exist_ok=True)
-        self._pw = sync_playwright().start()
+        self._pw = acquire()  # shared with any other browser open on this thread (see playwright_pool)
         try:
             self._ctx = self._pw.chromium.launch_persistent_context(str(self.profile), channel="chrome", headless=self.headless,
                                                                     viewport=None)
         except Exception as exc:  # pragma: no cover
-            self._pw.stop()
+            self._pw = None
+            release()
             raise BrowserUnavailable("Could not open Google Chrome. Install Chrome, then try again.") from exc
         self._page = self._ctx.pages[0] if self._ctx.pages else self._ctx.new_page()
         return self
 
     def __exit__(self, *exc):
+        ctx, pw = self._ctx, self._pw
+        self._ctx = self._pw = self._page = None  # closing twice is harmless
         try:
-            if self._ctx:
-                self._ctx.close()
+            if ctx:
+                ctx.close()
         finally:
-            if self._pw:
-                self._pw.stop()
+            if pw:
+                release()
 
     def close(self) -> None:
         self.__exit__()
