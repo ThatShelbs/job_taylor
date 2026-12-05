@@ -186,3 +186,69 @@ def test_run_search_uses_connected_account_and_skips_unconnected(tmp_path, monke
     assert fake.calls  # LinkedIn was searched; Indeed (not connected) never opened a browser
     last = AccountState(tmp_path / "accounts.json").status("linkedin")["last_run"]
     assert (last["search"], last["detail"]) == (1, 1) and len(fake.calls) == 2  # one search, one shortlisted detail
+
+
+class FakePlaywright:
+    started = 0
+
+    def __init__(self):
+        FakePlaywright.started += 1
+        self.stopped = False
+
+    def stop(self):
+        self.stopped = True
+
+
+def test_playwright_driver_is_shared_per_thread(monkeypatch):
+    """Two browsers open on one thread share one driver (a second sync_playwright() would fail)."""
+    import threading
+
+    from job_taylor.search.browser import playwright_pool as pool
+
+    FakePlaywright.started = 0
+    monkeypatch.setattr(pool, "_start", FakePlaywright)
+    monkeypatch.setattr(pool, "_local", threading.local())
+    first, second = pool.acquire(), pool.acquire()
+    assert first is second and FakePlaywright.started == 1
+    other = []
+    t = threading.Thread(target=lambda: (other.append(pool.acquire()), pool.release()))
+    t.start()
+    t.join()
+    assert other[0] is not first and other[0].stopped  # its own driver, stopped when that thread was done
+    pool.release()
+    assert not first.stopped
+    pool.release()
+    assert first.stopped
+    pool.release()  # an extra release is harmless
+    assert pool.acquire() is not first and FakePlaywright.started == 3
+    pool.release()
+
+
+def test_run_search_survives_a_site_whose_browser_fails(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import httpx
+
+    from job_taylor.search import claude as claude_mod
+    from job_taylor.search import run
+    from job_taylor.search.http import Client
+
+    monkeypatch.setattr(claude_mod, "ask", lambda *a, **k: None)
+    st = AccountState(tmp_path / "accounts.json")
+    st.mark_connected("linkedin")
+    st.mark_connected("indeed")
+    fake = FakeSession([page(LINKEDIN_HTML)])
+
+    def make(site, d):
+        if site == "indeed":
+            raise RuntimeError("It looks like you are using Playwright Sync API inside the asyncio loop.\nPlease use the Async API instead.")
+        return fake
+
+    monkeypatch.setattr(run, "make_session", make)
+    client = Client(cache_dir=None, transport=httpx.MockTransport(lambda r: httpx.Response(404)), sleep=lambda s: None)
+    args = SimpleNamespace(prefs=None, targets=None, routes=None, store=None, cache_dir=None, profile=None, resume=None, fact_bank=None,
+                           count=3, depth="quick", sources="linkedin_account,indeed_account", recency=14, model=None, effort=None,
+                           accounts_dir=str(tmp_path))
+    report = run.run_search(args, client=client, progress=lambda *_: None)
+    assert report["source_counts"].get("linkedin") == 1
+    assert any(n.startswith("Indeed (your account) was skipped") and "RuntimeError" in n for n in report["notes"])

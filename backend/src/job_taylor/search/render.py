@@ -36,32 +36,35 @@ def render(url: str, timeout_ms: int = 30000) -> Rendered | None:
     """The rendered page, or None when rendering is off, Playwright is missing or the page fails."""
     if not ENABLED or not url:
         return None
-    try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:  # pragma: no cover - depends on the install
-        return None
+    from .browser.playwright_pool import acquire, release
+
     with _LOCK:
         try:
-            with sync_playwright() as pw:
+            pw = acquire()  # reuses the driver of a signed-in window open on this thread
+        except Exception:  # pragma: no cover - Playwright missing or the driver would not start
+            return None
+        try:
+            try:
+                browser = pw.chromium.launch(channel="chrome", headless=True)
+            except Exception:  # pragma: no cover - no Chrome: Playwright's own Chromium, if installed
+                browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
                 try:
-                    browser = pw.chromium.launch(channel="chrome", headless=True)
-                except Exception:  # pragma: no cover - no Chrome: Playwright's own Chromium, if installed
-                    browser = pw.chromium.launch(headless=True)
-                try:
-                    page = browser.new_page()
-                    page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-                    try:
-                        page.wait_for_load_state("networkidle", timeout=8000)
-                    except Exception:
-                        pass
-                    anchors = page.eval_on_selector_all(
-                        "a[href]", "els => els.map(e => [e.href, (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 200)])")
-                    return Rendered(url=page.url, html=page.content(), text=page.inner_text("body"),
-                                    anchors=[(str(h), str(t)) for h, t in anchors], frames=[f.url for f in page.frames])
-                finally:
-                    browser.close()
+                    page.wait_for_load_state("networkidle", timeout=8000)
+                except Exception:
+                    pass
+                anchors = page.eval_on_selector_all(
+                    "a[href]", "els => els.map(e => [e.href, (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 200)])")
+                return Rendered(url=page.url, html=page.content(), text=page.inner_text("body"),
+                                anchors=[(str(h), str(t)) for h, t in anchors], frames=[f.url for f in page.frames])
+            finally:
+                browser.close()
         except Exception:  # pragma: no cover - network or browser trouble: behave as if nothing was found
             return None
+        finally:
+            release()
 
 
 _A = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.S | re.I)
