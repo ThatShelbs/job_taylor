@@ -59,6 +59,7 @@ DEPTH = {
     "standard": {"ideated": 30, "cross": 25, "k": 3},
     "deep": {"ideated": 75, "cross": 50, "k": 4},
 }
+REUSE_SHARE = 67  # percent of the ideated budget that may come from boards saved by earlier searches
 MAX_SHORTLIST = 80
 WIDEN_TO_DAYS = 30
 SLEPT_NOTE_AFTER = 300  # seconds of sleep during a run worth telling the user about
@@ -222,9 +223,15 @@ def run_search(args, client: Client | None = None, progress=print) -> dict:
                  for t in targets if t.get("name")]
     if "ideated" in prefs.sources and cfg["ideated"]:
         t = time.time()
-        progress(f"Thinking of {cfg['ideated']} more companies to look at...")
         passed_on = [p["company"] for p in known.values() if p.get("stage") == "dismissed" and p.get("dismiss_reason") == "company"]
-        ideas = ideate(cand, cfg["ideated"], exclude=[*(c["name"] for c in companies), *passed_on],
+        # Boards found in earlier searches come first: they cost no discovery, so only the top-up is new.
+        reused = book.reusable([*(c["name"] for c in companies), *passed_on])[:cfg["ideated"] * REUSE_SHARE // 100]
+        fresh = max(cfg["ideated"] - len(reused), cfg["ideated"] // 3)
+        companies += reused
+        if reused:
+            report["notes"].append(f"Reused {len(reused)} company boards from earlier searches and looked for {fresh} new companies.")
+        progress(f"Reusing {len(reused)} known boards; thinking of {fresh} more companies to look at...")
+        ideas = ideate(cand, fresh, exclude=[*(c["name"] for c in companies), *passed_on],
                        model=args.model, effort=args.effort)
         report["ideated"] = ideas
         companies += [{"name": i["name"], "careers_url": i.get("careers_url", ""), "origin": "ideated", "cluster": i["cluster"]} for i in ideas]

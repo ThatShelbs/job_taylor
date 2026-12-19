@@ -126,6 +126,34 @@ class RouteBook:
         age = self._age_days(r) if r else None
         return r if r and r.get("status") == "failed" and age is not None and age <= FAILED_RETRY_DAYS else None
 
+    def reusable(self, exclude: list[str] | None = None) -> list[dict]:
+        """Companies from earlier runs whose saved board is still worth pulling, best first:
+        [{name, careers_url, origin: "known", cluster}]. Companies in `exclude` (already chosen, or passed
+        on) are left out, and so is anything `usable()` would not trust without rediscovering. Boards that
+        had on-role postings last time come first, never-run ones next, and boards that listed postings
+        but none for the wanted role last."""
+        skip = {norm_company(n) for n in (exclude or [])}
+        ranked: list[tuple[tuple, str, dict]] = []
+        for key, r in self.routes.items():
+            name = r.get("company") or ""
+            if not name or key in skip or norm_company(name) in skip:
+                continue
+            if not self.usable(name) or r.get("unconfirmed"):
+                continue
+            last = r.get("last_run") or {}
+            on_role = last.get("on_role")
+            if on_role is None or last.get("blocked"):
+                tier = 1
+            elif on_role > 0:
+                tier = 0
+            else:
+                tier = 2 if (last.get("board_total") or last.get("listed")) else 1
+            ranked.append(((tier, -(on_role or 0)), str(r.get("verified_at", "")),
+                           {"name": name, "careers_url": r.get("careers_url", ""), "origin": "known", "cluster": ""}))
+        ranked.sort(key=lambda x: x[1], reverse=True)  # newest first, then a stable sort by tier
+        ranked.sort(key=lambda x: x[0])
+        return [c for _, _, c in ranked]
+
     def record_run(self, company: str, listed: int, *, board_total: int | None = None, on_role: int | None = None,
                    blocked: bool = False) -> None:
         """What a real run saw. A route is marked empty (looked at again within a week) only when the
