@@ -84,6 +84,12 @@ def known_route(company: str) -> dict | None:
     return dict(seed) if seed else None
 
 
+def known_company(route: dict) -> str:
+    """The everyday name of the company behind a shipped Workday route ("Pfizer"), or "" if not shipped."""
+    raw = json.loads((Path(__file__).parent / "resources" / "known_routes.json").read_text(encoding="utf-8"))
+    return next((n for n, r in raw["routes"].items() if (r["host"], r["tenant"]) == (route.get("host"), route.get("tenant"))), "")
+
+
 class RouteBook:
     def __init__(self, path: Path | None):
         self.path = Path(path) if path else None

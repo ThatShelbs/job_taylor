@@ -108,3 +108,19 @@ def test_api_design_defaults_and_project_style(client):
     assert {"key": "education", "label": "Education", "visible": False} in patched["resolved_style"]["sections"]
     assert client.patch(f"/api/projects/{pid}", json={"style": {"ink": "#FFFFF0"}}).status_code == 400
     assert client.patch(f"/api/projects/{pid}", json={"template": "minimal"}).json()["style"]["template"] == "minimal"
+
+
+def test_read_link_fills_the_new_project_box_and_saves_nothing(client, monkeypatch):
+    import httpx
+
+    from job_taylor.api.routers import projects
+    from job_taylor.search.http import Client
+
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Director, Data","description":"<p>'
+            + "Lead the data team. " * 20 + '</p>","hiringOrganization":{"name":"Initech"}}</script>')
+    monkeypatch.setattr(projects, "make_client", lambda: Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, text=page)), sleep=lambda s: None))
+    r = client.post("/api/projects/read-link", json={"url": "https://careers.initech.test/jobs/1"}).json()
+    assert (r["company"], r["role"], r["url"]) == ("Initech", "Director, Data", "https://careers.initech.test/jobs/1") and "Lead the data team" in r["text"]
+    assert client.get("/api/projects").json() == [] and client.get("/api/job-search/postings").json() == []
+    blocked = client.post("/api/projects/read-link", json={"url": "https://www.indeed.com/viewjob?jk=1"})
+    assert blocked.status_code == 422 and "paste it instead" in blocked.json()["detail"]

@@ -2,6 +2,8 @@
 Common in pharma and large enterprises. The list is light (title, place, 'Posted N Days Ago'),
 so descriptions are fetched only for postings that survive the prefilter (`hydrate`)."""
 
+import re
+
 from ..normalize import (
     days_ago_to_iso,
     html_to_text,
@@ -84,13 +86,33 @@ def list_jobs(client, route: dict, company: str, queries: list[str]) -> list[dic
     return list(seen.values())
 
 
+def fetch_one(client, route: dict, url: str) -> dict | None:
+    """The one posting a link points at. Listing the board first would miss anything past the newest
+    couple of hundred openings, and the burst of requests gets the detail request turned away."""
+    path = re.search(r"/job/[^?#]+", url)
+    if not path:
+        return None
+    path = re.sub(r"/apply(?:/.*)?$", "", path.group(0).rstrip("/"))
+    data = client.get_json(f"{_base(route)}{path}", cache=True)
+    info = (data or {}).get("jobPostingInfo") or {}
+    if not info.get("title"):
+        return None
+    posting = new_posting(
+        source=NAME, ats=NAME, company=((data.get("hiringOrganization") or {}).get("name") or ""), title=info["title"],
+        external_id=path, url=_public_url(route, path), apply_url=_public_url(route, path),
+    )
+    return _fill(posting, info)
+
+
 def hydrate(client, route: dict, posting: dict) -> dict:
     if not posting.get("needs_detail"):
         return posting
     data = client.get_json(f"{_base(route)}{posting['external_id']}", cache=True)
     info = (data or {}).get("jobPostingInfo")
-    if not info:
-        return posting
+    return _fill(posting, info) if info else posting
+
+
+def _fill(posting: dict, info: dict) -> dict:
     text = html_to_text(info.get("jobDescription", ""))
     locs = [info.get("location", ""), *(info.get("additionalLocations") or [])]
     posting["locations"] = [l for l in locs if l] or posting["locations"]

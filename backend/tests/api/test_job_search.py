@@ -200,16 +200,6 @@ def test_board_merges_postings_and_projects(js, monkeypatch):
     assert card["column"] == "interviewing" and card["fit"] == 88 and card["posting_id"] == POSTING_ID
 
 
-def test_import_url_reads_json_ld_and_blocks_job_boards(js, monkeypatch):
-    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Director, Data","datePosted":"2026-11-10",'
-            '"description":"<p>' + "Lead the data team. " * 10 + '</p>","hiringOrganization":{"name":"Initech"}}</script>')
-    mock_http(monkeypatch, lambda req: httpx.Response(200, text=page))
-    r = js.post("/api/job-search/postings/import-url", json={"url": "https://careers.initech.test/jobs/1"})
-    assert r.status_code == 200 and r.json()["company"] == "Initech" and r.json()["stage"] == "interested"
-    blocked = js.post("/api/job-search/postings/import-url", json={"url": "https://www.indeed.com/viewjob?jk=1"})
-    assert blocked.status_code == 422 and "company's own careers page" in blocked.json()["detail"]
-
-
 def test_preferences_roundtrip_normalizes(js):
     body = {"titles": ["Director"], "count": 9, "depth": "weird", "remote_states": ["il "], "base_floor": 225000}
     saved = js.put("/api/job-search/preferences", json=body).json()
@@ -292,3 +282,16 @@ def test_tailor_passes_the_search_insights_to_the_pipeline(js, monkeypatch):
     cmd = pipeline_command(ctx.paths, job_text=hints, out_dir=hints.parent, result_json=hints.parent / "r.json", template="classic",
                            posting_insights=hints)
     assert "--posting-insights" in cmd
+
+
+def test_tailor_reads_the_posting_when_the_search_never_got_its_text(js, monkeypatch):
+    run_search(js)
+    (js.app.state.ctx.paths.job_search_dir / "postings" / f"{POSTING_ID}.txt").unlink()
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Director","description":"<p>'
+            + "Lead the evidence team. " * 20 + '</p>"}</script>')
+    mock_http(monkeypatch, lambda req: httpx.Response(200, text=page))
+    import job_taylor.search.discovery as discovery
+    monkeypatch.setattr(discovery, "fingerprint", lambda text: None)
+    r = js.post(f"/api/job-search/postings/{POSTING_ID}/tailor", json={"generate": False, "skip_verify": True})
+    assert r.status_code == 200, r.text
+    assert "Lead the evidence team" in js.get(f"/api/projects/{r.json()['project']['id']}").json()["job_text"]

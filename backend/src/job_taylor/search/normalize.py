@@ -120,10 +120,21 @@ def html_to_text(raw: str) -> str:
     s = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h[1-6]|ul|ol|tr)>", "\n", s)
     s = re.sub(r"(?i)<li[^>]*>", "- ", s)
     s = re.sub(r"<[^>]+>", " ", s)
-    s = s.replace("\xa0", " ")
-    s = re.sub(r"[ \t]+", " ", s)
+    s = re.sub(r"[\u200b-\u200d\ufeff\xad]", "", s)  # invisible characters pasted in from Word
+    s = re.sub(r"[^\S\n]+", " ", s)
+    s = re.sub(r"(?m)^ | $", "", s)
     s = re.sub(r"\n\s*\n+", "\n\n", s)
     return s.strip()
+
+
+def posting_text(p: dict) -> str:
+    """The posting as a person would paste it: title, company and place first, then its text."""
+    header = [p["title"], p["company"]]
+    if any(p.get("locations") or []):
+        header.append("Location: " + "; ".join(filter(None, p["locations"])))
+    if p.get("pay_text"):
+        header.append(f"Pay: {p['pay_text']}")
+    return "\n".join(header) + "\n\n" + p.get("description_text", "").strip()
 
 
 # -- pay ----------------------------------------------------------------------------------

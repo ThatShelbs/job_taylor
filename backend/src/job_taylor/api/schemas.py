@@ -131,7 +131,7 @@ class PostingPatch(BaseModel):
     notes: str | None = None
 
 
-class ImportUrlBody(BaseModel):
+class LinkBody(BaseModel):
     url: str
 
 

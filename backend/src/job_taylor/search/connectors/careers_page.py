@@ -96,8 +96,8 @@ def posting_from_jsonld(job: dict, company: str, url: str, read_by_claude: bool 
     org = job.get("hiringOrganization") or {}
     ident = job.get("identifier") or {}
     p = new_posting(
-        source=NAME, ats=NAME, company=company or (org.get("name") if isinstance(org, dict) else ""),
-        title=job.get("title", ""), req_id=str(ident.get("value", "") if isinstance(ident, dict) else ident or ""),
+        source=NAME, ats=NAME, company=company or (org.get("name") if isinstance(org, dict) else str(org)) or "",
+        title=job.get("title") or "", req_id=str(ident.get("value", "") if isinstance(ident, dict) else ident or ""),
         external_id=external_id or url, locations=_loc(job), posted_at=job.get("datePosted"),
         posted_at_source="ats" if job.get("datePosted") else "", closes_at=job.get("validThrough"),
         url=url, apply_url=job.get("url") or url, description_text=text, read_by_claude=read_by_claude, **_pay(job),

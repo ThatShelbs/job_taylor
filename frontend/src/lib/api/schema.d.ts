@@ -763,23 +763,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/job-search/postings/import-url": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Posting */
-        post: operations["import_posting_api_job_search_postings_import_url_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/job-search/postings/{pid}": {
         parameters: {
             query?: never;
@@ -884,6 +867,26 @@ export interface paths {
         put?: never;
         /** Guess */
         post: operations["guess_api_projects_guess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/read-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Link
+         * @description The posting behind a careers-page link, for the New project box. Nothing is saved.
+         */
+        post: operations["read_link_api_projects_read_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1438,11 +1441,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** ImportUrlBody */
-        ImportUrlBody: {
-            /** Url */
-            url: string;
-        };
         /** InterviewAnswer */
         InterviewAnswer: {
             /** Question */
@@ -1515,6 +1513,11 @@ export interface components {
              * @default []
              */
             bullets: string[];
+        };
+        /** LinkBody */
+        LinkBody: {
+            /** Url */
+            url: string;
         };
         /** NewProject */
         NewProject: {
@@ -3300,39 +3303,6 @@ export interface operations {
             };
         };
     };
-    import_posting_api_job_search_postings_import_url_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportUrlBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_posting_api_job_search_postings__pid__get: {
         parameters: {
             query?: never;
@@ -3548,6 +3518,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TextBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_link_api_projects_read_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBody"];
             };
         };
         responses: {
