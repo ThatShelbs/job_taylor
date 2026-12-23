@@ -67,7 +67,7 @@ export function App() {
           </Routes>
         </Suspense>
       </JobCenter>
-      <Toaster theme={resolved} position="bottom-right" richColors closeButton toastOptions={{ className: "font-sans" }} />
+      <Toaster theme={resolved} position="top-center" offset={64} mobileOffset={64} richColors closeButton toastOptions={{ className: "font-sans" }} />
     </TooltipProvider>
   );
 }

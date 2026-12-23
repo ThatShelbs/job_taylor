@@ -54,7 +54,7 @@ export function ResumeDropzone({ onUploaded, compact }: { onUploaded: (r: Upload
         {busy ? <Loader2 className="size-5 animate-spin text-primary" /> : <FileUp className="size-5 text-primary" />}
       </div>
       <div className="mt-4 text-sm font-medium">{busy ? "Reading your resume..." : "Drop your resume here, or click to browse"}</div>
-      <div className="mt-1 text-xs text-muted-foreground">PDF or Word (.docx), up to 20 MB. It stays on this computer.</div>
+      <div className="mt-1 text-xs text-muted-foreground">PDF or Word (.docx), up to 20 MB. Read on this computer; Claude helps only if the layout is unusual.</div>
       <input
         ref={input}
         type="file"

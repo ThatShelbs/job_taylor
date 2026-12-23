@@ -3,8 +3,11 @@ verbatim is flagged for the review screen."""
 
 import re
 
+from .experience import DATE_POINT, DATE_RANGE_RE
 from .extract import BULLET_CHARS
 from .models import Flag, ResumeStructure
+
+DATE_LIKE_RE = re.compile(rf"{DATE_RANGE_RE.pattern}|{DATE_POINT}", re.IGNORECASE)
 
 
 def _norm(text: str) -> str:
@@ -42,10 +45,14 @@ def verify(structure: ResumeStructure, raw_text: str) -> ResumeStructure:
         for k, b in enumerate(j.bullets):
             if not _found(b, hay, hay_words):
                 flags.append(Flag(path=f"jobs.{i}.bullets.{k}", message="This bullet doesn't match the uploaded file verbatim."))
+        if not j.company:
+            flags.append(Flag(path=f"jobs.{i}.company", message="No employer was detected. Please add it (or \"Self-employed\")."))
         if not j.title:
             flags.append(Flag(path=f"jobs.{i}.title", message="No job title was detected. Please add it."))
         if not j.dates:
             flags.append(Flag(path=f"jobs.{i}.dates", message="No dates were detected. Please add them."))
+        elif re.search(r"[a-z]", j.dates, re.IGNORECASE) and not DATE_LIKE_RE.fullmatch(j.dates.strip()):
+            flags.append(Flag(path=f"jobs.{i}.dates", message="Copied as written. Something like \"2015 - 2019\" reads better."))
     for i, e in enumerate(structure.education):
         for field in ("institution", "degree", "dates"):
             value = getattr(e, field)

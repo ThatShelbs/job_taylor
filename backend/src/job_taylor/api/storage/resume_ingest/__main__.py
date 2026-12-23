@@ -1,5 +1,5 @@
 """`python -m job_taylor.api.storage.resume_ingest --ai FILE --out JSON`: structure a
-resume with one Claude call. The API runs this as a job when the parser finds no employers."""
+resume with one Claude call. The API runs this as a job when the parser could not read every job."""
 
 import argparse
 import sys

@@ -5,6 +5,23 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 
 ## Cycles
 
+### 2. Importing a resume works for the way people really lay them out (2026-12-23)
+
+- **Seen:** of 8 typical layouts, 6 imported wrong: titles saved as companies, the next
+  employer glued to a bullet, a job ending "to date" dropped without a word. When nothing at
+  all could be read, the person had to find a "Structure with Claude" button.
+- **Changed:** jobs are anchored on their dates and each line is read for what it is, not
+  where it sits (`resume_ingest/experience.py`); schools and degrees the same way
+  (`education.py`). If anything is still missing, Claude reads the file by itself while the
+  person waits or fills it in by hand, and lines nobody could place are listed. The upload box
+  no longer says the file "stays on this computer", because an unusual one goes to Claude.
+- **Also:** pop-up messages covered the Save button; they now appear at the top.
+- **Proof:** a set of layouts for four careers, as PDF text and as Word: the old reader got
+  20 of the first 112 exactly right, the new one 152 of 152 after more layouts were added.
+  Education: 66 of 66 entries. The layouts were written here, so real resumes will still find
+  gaps; those now go to Claude. In the app, a normal upload took under 2 seconds and a resume
+  written in full sentences took about 5, read by Claude.
+
 ### 1. A promotion keeps each role's own work (2026-12-23)
 
 - **Seen:** someone with two titles at one company could not save their resume in the app
@@ -28,7 +45,6 @@ Score = (impact x reach x confidence) / effort, each 1 to 5.
 
 | Score | What | Seen |
 |---|---|---|
-| 41 | Resume import misreads 6 of 8 common layouts (titles saved as companies, the next employer glued to a bullet) | Tried 8 typical layouts |
 | 20 | New Project: paste a link in the main box and have it imported; fewer choices up front | Walked the page |
 | 20 | Workspace header truncates the job title behind four equal buttons; no obvious next step after generating | Seen at 1280px |
 | 16 | Setup has five steps and asks about a "fact bank"; draft it automatically | Walked setup |

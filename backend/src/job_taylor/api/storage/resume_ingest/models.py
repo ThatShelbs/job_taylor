@@ -38,6 +38,11 @@ class ResumeStructure(BaseModel):
     source_file: str = ""
     raw_text: str = ""
     contact_lines: list[str] = []
+    unread: list[str] = []  # experience lines the parser could not place under any job
+
+    def incomplete(self) -> bool:
+        """The deterministic reading missed something, so a second look by Claude is worth it."""
+        return not self.jobs or bool(self.unread) or any(not j.company or not j.title for j in self.jobs)
 
 
 class IngestError(ValueError):

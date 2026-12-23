@@ -1302,17 +1302,26 @@ export interface components {
         };
         /** Body_extract_posting_api_projects_extract_posting_post */
         Body_extract_posting_api_projects_extract_posting_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_profile_api_profile_import_post */
         Body_import_profile_api_profile_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_resume_api_resume_upload_post */
         Body_upload_resume_api_resume_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Contact */
@@ -1766,6 +1775,11 @@ export interface components {
              * @default []
              */
             contact_lines: string[];
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
         };
         /** SearchBody */
         SearchBody: {
