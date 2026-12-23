@@ -14,6 +14,7 @@ from ..pipeline.factbank import snap_employer
 from ..pipeline.guards import load_deny_patterns
 from ..pipeline.parsing import parse_prior_resume
 from ..pipeline.render.templates import resolve_style, spec_to_dict
+from ..pipeline.roles import unique_companies
 from ..pipeline.sources import read_docx_text
 from .services.claude_status import ClaudeStatus
 from .services.jobs import JobManager
@@ -59,7 +60,7 @@ class AppContext:
         if not rp:
             return []
         try:
-            return [j["company"] for j in parse_prior_resume(rp)["jobs"]]
+            return unique_companies(parse_prior_resume(rp)["jobs"])
         except SystemExit:
             return []
 

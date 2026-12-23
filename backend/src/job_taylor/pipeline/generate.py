@@ -38,6 +38,7 @@ from .posting_analysis import (
 )
 from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_bullet_length
 from .result import RESULT_SCHEMA, report_deny_violations
+from .roles import drop_other_role_work, employer_of, fact_roles, role_labels
 from .runtime import stage, warn
 from .skill_lists import build_skill_groups, merge_and_sort_skills
 from .tailoring import tailor_content
@@ -157,9 +158,13 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     summary = fix_years_of_experience(tailored["summary"], resume_text)
     summary = _tidy(summary)
     bullets_by_company = tailored["bullets_by_company"]
+    jobs = parsed_resume["jobs"]
+    employers = employer_of(jobs)
     citations = {}
     if fact_bank:
-        bullets_by_company, cited = validate_citations(bullets_by_company, fact_bank)
+        bullets_by_company, cited = validate_citations(
+            bullets_by_company, fact_bank, employers, fact_roles(fact_bank, jobs)
+        )
         # Key by final (em-dash-cleaned) text: later steps only drop bullets,
         # so this stays correct where position-based lists would not.
         citations = {
@@ -169,7 +174,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         }
     else:
         bullets_by_company = {c: [split_citation(b)[0] for b in bs] for c, bs in bullets_by_company.items()}
-    bullets_by_company = strip_cross_employer_mentions(bullets_by_company)
+    bullets_by_company = strip_cross_employer_mentions(bullets_by_company, employers)
+    bullets_by_company = drop_other_role_work(bullets_by_company, jobs)
     bullets_by_company = {c: [_tidy(b) for b in bs] for c, bs in bullets_by_company.items()}
     bullets_by_company = limit_bullets_by_recency(
         bullets_by_company, parsed_resume["jobs"], datetime.now().year, max_recent, max_old
@@ -211,15 +217,15 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         report_deny_violations(violations, ctx["deny_name"])
 
     experience = []
-    for job in parsed_resume["jobs"]:
-        bullets = bullets_by_company.get(job["company"])
+    for label, job in zip(role_labels(jobs), jobs):
+        bullets = bullets_by_company.get(label)
         if not bullets:
             warn(
-                f"no tailored bullets survived for {job['company']}; using the prior "
+                f"no tailored bullets survived for {label}; using the prior "
                 "resume's bullets for it unchanged."
             )
             bullets = job["source_bullets"]
-            bullets_by_company[job["company"]] = bullets
+            bullets_by_company[label] = bullets
         experience.append(
             {
                 "company": job["company"],
@@ -227,7 +233,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
                 "dates": job["dates"],
                 "title": job["title"],
                 "bullets": [
-                    {"text": b, "ids": citations.get((job["company"], b), [])} for b in bullets
+                    {"text": b, "ids": citations.get((label, b), [])} for b in bullets
                 ],
             }
         )

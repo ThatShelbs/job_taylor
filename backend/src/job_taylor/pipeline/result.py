@@ -14,6 +14,7 @@ from .guards import (
     warn_unsupported_numbers,
     warn_unverified_skills,
 )
+from .roles import role_labels
 from .runtime import PROGRESS_MARKERS, WARNINGS, warn
 from .skill_lists import consistent_skill_groups
 
@@ -21,16 +22,19 @@ RESULT_SCHEMA = 1
 
 
 def result_citations(result: dict) -> dict:
-    """(company, bullet text) -> cited fact ids, the shape write_report takes."""
+    """(role label, bullet text) -> cited fact ids, the shape write_report takes."""
     return {
-        (job["company"], b["text"]): list(b.get("ids") or [])
-        for job in result["experience"]
+        (label, b["text"]): list(b.get("ids") or [])
+        for label, job in zip(role_labels(result["experience"]), result["experience"])
         for b in job["bullets"]
     }
 
 
 def result_bullets_by_company(result: dict) -> dict:
-    return {job["company"]: [b["text"] for b in job["bullets"]] for job in result["experience"]}
+    return {
+        label: [b["text"] for b in job["bullets"]]
+        for label, job in zip(role_labels(result["experience"]), result["experience"])
+    }
 
 
 def result_to_docx_data(result: dict) -> dict:

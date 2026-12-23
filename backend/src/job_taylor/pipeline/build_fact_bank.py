@@ -28,6 +28,7 @@ from job_taylor.pipeline.factbank import snap_employer
 from job_taylor.pipeline.guards import NUMBER_RE, remove_em_dashes
 from job_taylor.pipeline.outputs import display_path
 from job_taylor.pipeline.parsing import parse_prior_resume
+from job_taylor.pipeline.roles import unique_companies
 from job_taylor.pipeline.runtime import stage
 from job_taylor.pipeline.sources import find_latest, read_docx_text
 
@@ -146,7 +147,7 @@ def main(argv=None) -> None:
 
     profile_path = args.profile or find_latest("in_profile")
     resume_path = args.resume or find_latest("in_resume")
-    companies = [job["company"] for job in parse_prior_resume(resume_path)["jobs"]]
+    companies = unique_companies(parse_prior_resume(resume_path)["jobs"])
     profile_text = read_docx_text(profile_path)
     resume_text = read_docx_text(resume_path)
 

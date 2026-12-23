@@ -6,6 +6,7 @@ normalize_text(), which swaps typographic characters for plain ones."""
 import re
 from statistics import pstdev
 
+from .roles import role_labels
 from .runtime import warn
 
 _ZERO_WIDTH_RE = re.compile("[​‌‍⁠﻿­]")
@@ -150,7 +151,7 @@ def limit_bullets_by_recency(
     ended 12+ years ago keep `max_old` (2). The caps follow the chosen length setting.
     Bullets arrive ordered most relevant first, so trimming keeps the best. An employer
     is never dropped entirely."""
-    dates = {job["company"]: job.get("dates", "") for job in jobs}
+    dates = {label: job.get("dates", "") for label, job in zip(role_labels(jobs), jobs)}
     trimmed = {}
     for company, bullets in bullets_by_company.items():
         end = _end_year(dates.get(company, ""), this_year)

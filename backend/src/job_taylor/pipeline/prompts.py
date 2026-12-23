@@ -18,8 +18,22 @@ PIPELINE_OUTPUT_CONTRACT = """
 Pipeline I/O for this run: Company, location, date, and title fields are already fixed \
 and handled separately, so do not repeat or alter them. Focus entirely on the summary, \
 the bullets for each employer listed below (cover every one of them), and the skills \
-list. Present your result as clear, readable text (plain text or markdown, your choice; \
-a later step handles final structuring). Employers to cover, in order:
+list. Use exactly this layout, with no other headings; a program reads it line by line:
+
+## Summary
+The summary as one paragraph.
+
+## Experience
+
+### Employer exactly as listed below
+- One bullet per line.
+
+## Skills
+**Headline:** skill, skill, skill
+
+When one employer appears twice below, those are separate roles: head each one exactly as \
+listed and give it only the work done in that role, never the same bullet twice. \
+Employers to cover, in order:
 {company_block}"""
 
 

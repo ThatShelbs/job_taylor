@@ -53,11 +53,14 @@ def company_keywords(name: str) -> list:
     return keywords
 
 
-def strip_cross_employer_mentions(bullets_by_company: dict) -> dict:
+def strip_cross_employer_mentions(bullets_by_company: dict, employers: dict | None = None) -> dict:
+    """`employers` maps a role label to its company, so two roles at one employer don't count as each other's rival."""
+    employers = employers or {}
     companies = list(bullets_by_company.keys())
+    names = {c: employers.get(c, c) for c in companies}
     other_keywords = {
         company: [
-            (other, kw) for other in companies if other != company for kw in company_keywords(other)
+            (names[other], kw) for other in companies if names[other] != names[company] for kw in company_keywords(names[other])
         ]
         for company in companies
     }

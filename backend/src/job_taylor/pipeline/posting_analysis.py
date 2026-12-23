@@ -10,6 +10,7 @@ from job_taylor.claude_cli import find_claude_cli, invoke_claude
 
 from .coverage import contains_term
 from .guards import is_soft_skill
+from .roles import role_labels
 from .runtime import warn
 from .skill_lists import skill_key
 
@@ -256,8 +257,8 @@ def audit_requirements(requirements: list, output_text: str, experience: list) -
                 **r,
                 "in_output": contains_term(key, out_lower),
                 "roles": [
-                    job["company"]
-                    for job in experience
+                    label
+                    for label, job in zip(role_labels(experience), experience)
                     if any(contains_term(key, b["text"].lower()) for b in job["bullets"])
                 ],
             }

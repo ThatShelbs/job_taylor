@@ -102,11 +102,13 @@ def validate_structure(structure: ResumeStructure) -> None:
             raise IngestError(f"Employer #{i} needs a company name.")
         if not _field(j.title):
             raise IngestError(f"Employer #{i} ({j.company}) needs a job title.")
-    names = [_field(j.company).lower() for j in structure.jobs]
-    if len(set(names)) != len(names):
+    # A promotion (same employer, different title) is fine: the pipeline keeps each role's work apart.
+    roles = [(_field(j.company).lower(), _field(j.title).lower(), _field(j.dates).lower()) for j in structure.jobs]
+    repeated = next((j for j, role in zip(structure.jobs, roles) if roles.count(role) > 1), None)
+    if repeated:
         raise IngestError(
-            "Two employers share the same company name. Add a distinguishing detail (e.g. a division) "
-            "so bullets can't be attributed to the wrong one."
+            f"{_field(repeated.title)} at {_field(repeated.company)} is listed twice with the same dates. "
+            "Merge the two, or correct one of them."
         )
     try:
         parsed = parse_prior_resume(structure_to_paras(structure))

@@ -37,6 +37,7 @@ from .parsing import parse_applicant_info, parse_prior_resume, parse_profile_ski
 from .render.templates import DEFAULT_TEMPLATE, TEMPLATES, StyleOptions
 from .report import write_report
 from .result import load_result, result_bullets_by_company, result_citations, revalidate_result, save_result
+from .roles import unique_companies
 from .runtime import WARNINGS, stage, warn
 from .sources import JOB_POSTING_EXTS, find_latest, read_docx_text, read_input_text
 
@@ -132,7 +133,7 @@ def load_context(args: argparse.Namespace) -> dict:
 
     contact = parse_applicant_info(profile_path)
     parsed_resume = parse_prior_resume(resume_path)
-    companies = [job["company"] for job in parsed_resume["jobs"]]
+    companies = unique_companies(parsed_resume["jobs"])
     profile_text = read_docx_text(profile_path)
     resume_text = read_docx_text(resume_path)
     job_text = read_input_text(job_path)

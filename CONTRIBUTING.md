@@ -75,7 +75,7 @@ flowchart LR
   `in_resume*.docx`, `fact_bank.yaml`, `do_not_claim.txt`), and runs
   the pipeline (`python -m job_taylor.pipeline`) as a subprocess for every generation and re-render. The
   tailoring rules live only in the `resume-tailoring` skill.
-- **Generation** is a drafting call plus a narrow JSON transcription call, followed by
+- **Generation** is one drafting call whose fixed layout is read directly (a transcription call is only a fallback), followed by
   deterministic validation (citations, cross-employer mentions, numbers, em dashes,
   the never-claim list, keyword coverage). The result is saved as editable JSON.
 - **Re-rendering** (`--render-json`) re-runs the same guards on your edited content

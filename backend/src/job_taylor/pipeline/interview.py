@@ -16,6 +16,7 @@ from job_taylor.config import EFFORT, FACT_BANK_PATH, MODEL
 from .factbank import format_fact_bank, load_fact_bank
 from .parsing import parse_prior_resume, parse_profile_skills
 from .posting_analysis import analyze_posting, build_requirement_map
+from .roles import unique_companies
 from .runtime import stage
 from .sources import find_latest, read_docx_text, read_input_text
 
@@ -126,7 +127,7 @@ def main(argv=None) -> None:
     profile_path = args.profile or find_latest("in_profile")
     resume_path = args.resume or find_latest("in_resume")
     job_path = args.job or find_latest("in_job")
-    companies = [job["company"] for job in parse_prior_resume(resume_path)["jobs"]]
+    companies = unique_companies(parse_prior_resume(resume_path)["jobs"])
     profile_text, resume_text = read_docx_text(profile_path), read_docx_text(resume_path)
     job_text = read_input_text(job_path)
     if not job_text:
