@@ -9,7 +9,6 @@ import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -17,6 +16,7 @@ import { api, withToken } from "@/lib/api/client";
 import { keys, useSettings, useSystem } from "@/lib/api/queries";
 import type { ApiKeyStatus, Settings, StyleOptions, TemplateKey } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+import { ModelPicker } from "./ModelPicker";
 
 function Row({ title, description, children, className }: { title: string; description?: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -67,7 +67,7 @@ export default function SettingsPage() {
       <PageHeader
         title="Settings"
         actions={
-          <Button disabled={!dirty} loading={save.isPending} onClick={() => form && save.mutate(form)}>
+          <Button disabled={!dirty || !form?.model} loading={save.isPending} onClick={() => form && save.mutate(form)}>
             <Save /> Save changes
           </Button>
         }
@@ -85,18 +85,7 @@ export default function SettingsPage() {
       ) : (
         <Card className="mt-3 divide-y p-6">
           <Row title="Claude model" description="Sonnet is fast and strong at writing. Opus is the most capable and a bit slower.">
-            <div className="flex flex-wrap gap-2">
-              <Select
-                aria-label="Model"
-                value={(system?.models ?? []).includes(form.model) ? form.model : "custom"}
-                onValueChange={(v) => v !== "custom" && setForm({ ...form, model: v })}
-                className="w-48"
-                options={[...(system?.models ?? ["sonnet", "opus", "haiku"]).map((m) => ({ value: m, label: <span className="capitalize">{m}</span> })), { value: "custom", label: "Custom model id" }]}
-              />
-              {!(system?.models ?? []).includes(form.model) && (
-                <Input value={form.model} onChange={(e) => setForm({ ...form, model: e.target.value })} className="w-56" aria-label="Custom model id" />
-              )}
-            </div>
+            <ModelPicker value={form.model} models={system?.models} onChange={(model) => setForm({ ...form, model })} />
           </Row>
           <Row title="Reasoning effort" description="Higher effort can improve tailoring and takes longer.">
             <div role="radiogroup" className="inline-grid grid-cols-3 gap-1 rounded-lg bg-secondary p-1">

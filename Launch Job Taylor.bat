@@ -93,6 +93,7 @@ if errorlevel 1 (
   echo   but you cannot generate resumes until it is. See the README for help.
   echo.
 ) else (
+  call "scripts\windows\update_claude.bat"
   call :checklogin
 )
 
@@ -134,6 +135,6 @@ echo   Choose Y to sign in with your Claude account now (a browser window opens)
 echo   Choose N if you will paste an Anthropic API key in the app's Settings instead.
 choice /c YN /m "   Sign in now"
 if not errorlevel 2 (
-  claude auth login
+  call claude auth login
 )
 exit /b 0
