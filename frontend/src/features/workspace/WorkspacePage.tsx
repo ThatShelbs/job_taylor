@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InterviewSheet } from "@/features/interview/InterviewSheet";
+import { SignOffPanel } from "@/features/signoff/SignOffPanel";
 import { useJobs, useJobState } from "@/features/jobs/JobCenter";
 import { ContentEditor } from "./components/ContentEditor";
 import { HistoryPanel } from "./components/HistoryPanel";
@@ -185,6 +186,16 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
         onOpenJob={openJob}
         onRegenerate={() => setConfirmRegen(true)}
       />
+
+      {draft && result && !running && (
+        <SignOffPanel
+          result={result}
+          onApproved={async () => {
+            if (!(await save(draft))) return;
+            generate();
+          }}
+        />
+      )}
 
       {draft && !running && (
         <NextStep

@@ -185,14 +185,14 @@ def test_generator_env_keeps_only_the_api_key(monkeypatch):
 
 
 
-def test_a_redraft_runs_once_when_supported_terms_are_missing(tmp_path, inputs, fake_claude_env):
+def test_backed_terms_the_draft_left_out_join_the_skills_without_a_second_draft(tmp_path, inputs, fake_claude_env):
     result_json = tmp_path / "result.json"
     proc = run_cli(
         [*inputs, "--out-dir", tmp_path / "out", "--archive-dir", tmp_path / "arch", "--result-json", result_json, "--no-pdf"],
         {**fake_claude_env, "FAKE_CLAUDE_MODE": "redraft"},
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "redrafting once" in proc.stdout
+    assert "redrafting once" not in proc.stdout
     skills = json.loads(result_json.read_text(encoding="utf-8"))["skills"]
     assert "Customer Segmentation" in skills and "Churn Modeling" in skills
 

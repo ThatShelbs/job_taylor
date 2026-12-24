@@ -1,27 +1,28 @@
-"""The optional pre-generation interview: a few posting-specific questions plus the skills worth
-confirming, so the resume can use true material the source files never captured.
-
-Which skills to confirm is deterministic (the requirement map's gaps and soft themes). Only the
-questions come from Claude. Run as `python -m job_taylor.pipeline.interview --out FILE`."""
+"""The optional pre-generation interview: a few posting-specific questions plus the grey-area skills
+to sign off (posting_match.py), so the resume can use true material the source files never captured.
+ Run as `python -m job_taylor.pipeline.interview --out FILE`."""
 
 import argparse
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from job_taylor.claude_cli import find_claude_cli, invoke_claude, strip_code_fence
 from job_taylor.config import EFFORT, FACT_BANK_PATH, MODEL
 
 from .factbank import format_fact_bank, load_fact_bank
+from .guards import load_deny_patterns
 from .parsing import parse_prior_resume, parse_profile_skills
 from .posting_analysis import analyze_posting, build_requirement_map
+from .posting_match import asks, match_requirements
 from .roles import unique_companies
 from .runtime import stage
+from .signoffs import load_signoffs, merge_into_bank, signoff_text
 from .sources import find_latest, read_docx_text, read_input_text
 
 MAX_QUESTIONS = 4
-MAX_SKILLS = 8
 
 QUESTION_SYSTEM_PROMPT = """You help a job candidate surface true experience that their resume \
 and notes do not yet show, so a resume for one specific job can be stronger and still honest. \
@@ -77,26 +78,9 @@ def ask_questions(user_message: str, model: str | None, effort: str | None) -> l
     return questions[:MAX_QUESTIONS]
 
 
-def skill_checks(requirements: list) -> list:
-    """Skills worth confirming: named tools with no evidence, and soft themes the material does
-    not plainly show. Hard skills are never claimed unless the candidate confirms them."""
-    checks, seen = [], set()
-    ordered = sorted(
-        (r for r in requirements if r["status"] in ("gap", "adjacent", "positionable")),
-        key=lambda r: (r["kind"] != "hard", r["tier"] != "must"),
-    )
-    for r in ordered:
-        key = r["term"].lower()
-        if key in seen:
-            continue
-        seen.add(key)
-        checks.append({"name": r["term"], "kind": r["kind"], "status": r["status"]})
-    return checks[:MAX_SKILLS]
-
-
 def build_interview(
     job_text: str, profile_text: str, resume_text: str, fact_bank: dict | None, analysis: dict | None,
-    requirements: list, model: str | None = None, effort: str | None = None,
+    signoffs: list, model: str | None = None, effort: str | None = None,
 ) -> dict:
     bank_text = format_fact_bank(fact_bank) if fact_bank else "(none)"
     user_message = (
@@ -108,7 +92,7 @@ def build_interview(
         "seniority": (analysis or {}).get("seniority", ""),
         "target_title": (analysis or {}).get("target_title", ""),
         "questions": [{"id": f"q{i + 1}", **q} for i, q in enumerate(questions)],
-        "skills": skill_checks(requirements),
+        "signoffs": signoffs,
     }
 
 
@@ -118,6 +102,7 @@ def main(argv=None) -> None:
     parser.add_argument("--resume", type=Path)
     parser.add_argument("--job", type=Path)
     parser.add_argument("--fact-bank", type=Path)
+    parser.add_argument("--deny", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", default=MODEL)
     parser.add_argument("--effort", default=EFFORT)
@@ -128,22 +113,26 @@ def main(argv=None) -> None:
     resume_path = args.resume or find_latest("in_resume")
     job_path = args.job or find_latest("in_job")
     companies = unique_companies(parse_prior_resume(resume_path)["jobs"])
+    signed = load_signoffs(profile_path.with_name("signoffs.json"))
     profile_text, resume_text = read_docx_text(profile_path), read_docx_text(resume_path)
     job_text = read_input_text(job_path)
     if not job_text:
         sys.exit(f"No text could be read from {job_path.name}.")
-    fact_bank = load_fact_bank(companies, args.fact_bank or FACT_BANK_PATH)
+    fact_bank = merge_into_bank(load_fact_bank(companies, args.fact_bank or FACT_BANK_PATH), signed, companies)
+    source_text = "\n".join([profile_text, resume_text, signoff_text(signed)])
 
     stage("drafting")
     print("Reading the posting...")
     analysis = analyze_posting(job_text, args.model, args.effort)
-    requirements = []
-    if analysis:
-        requirements = build_requirement_map(
-            analysis, profile_text + "\n" + resume_text, fact_bank, parse_profile_skills(profile_path)
-        )
+    requirements = build_requirement_map(analysis, source_text, fact_bank, parse_profile_skills(profile_path)) if analysis else []
     print("Preparing your questions...")
-    result = build_interview(job_text, profile_text, resume_text, fact_bank, analysis, requirements, args.model, args.effort)
+    with ThreadPoolExecutor(1) as beside:
+        matching = beside.submit(
+            match_requirements, requirements, signed, f"PROFILE:\n{profile_text}\n\nPRIOR RESUME:\n{resume_text}", fact_bank,
+            source_text, companies, load_deny_patterns(args.deny) if args.deny else [], args.model, args.effort,
+        )
+        result = build_interview(job_text, profile_text, resume_text, fact_bank, analysis, [], args.model, args.effort)
+        result["signoffs"] = asks(matching.result(), signed)
 
     stage("validating")
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

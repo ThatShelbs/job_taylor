@@ -5,6 +5,22 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 
 ## Cycles
 
+### 8. The candidate decides the grey areas (2026-12-23)
+
+- **Asked for:** resumes weren't getting calls; grey areas should be the person's call, not a rule's.
+- **Seen:** a Director posting asked for 36 things and the resume visibly answered about 7. "Expert SQL"
+  counted as no evidence of SQL, time series was off limits to someone who built demand
+  forecasts, and nobody was ever asked about Excel.
+- **Changed:** beside the drafting call, every open requirement is matched to the nearest real work
+  (`posting-match` skill, `posting_match.py`). What the material proves is used. The rest is put
+  to the candidate with a reason and editable wording: everyday skills start as yes, anything
+  else takes a tap. A yes is saved for every later resume (`signoffs.py`). Degrees,
+  certifications, licenses, years, employers and numbers are never offered.
+- **Also:** a tool confirmed without a place is kept out of every job's bullets. An unreadable
+  reply is asked for again. A few forgotten skills go into the list instead of costing a second draft.
+- **Proof:** in the real app, the same posting went from 13 backed asks to 25 after signing off, one
+  page, nothing flagged. A run takes about 25 seconds. `test_signoffs.py` in both test folders.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

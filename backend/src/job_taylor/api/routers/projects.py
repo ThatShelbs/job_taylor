@@ -15,7 +15,6 @@ from ..context import Ctx
 from ..schemas import LinkBody, NewProject, ProjectPatch, RenderBody, TextBody
 from ..services import live_checks, pipeline_runner
 from ..services.os_integration import open_path
-from ..storage import facts as facts_mod
 from ..storage.projects import guess_company_role
 from ..uploads import read_upload, scratch_file
 
@@ -125,8 +124,8 @@ def lint_project(ctx: Ctx, pid: str, result: dict = Body(...)):
 def project_facts(ctx: Ctx, pid: str):
     """Fact text for citation hover cards."""
     ctx.store.get(pid)
-    return {f.id: {"text": f.text, "employer": f.employer, "kind": f.kind}
-            for f in facts_mod.read_facts(ctx.paths.fact_bank_path)}
+    return {fid: {"text": f["text"], "employer": f["employer"], "kind": f["kind"]}
+            for fid, f in (ctx.source_context()["fact_bank"] or {}).items()}
 
 
 @router.post("/{pid}/generate")

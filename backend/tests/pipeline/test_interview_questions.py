@@ -1,15 +1,6 @@
-"""The interview preparation step: which skills to confirm, and tolerant question parsing."""
+"""The interview preparation step: tolerant question parsing."""
 
 from job_taylor.pipeline import interview
-
-
-def test_skill_checks_list_hard_gaps_first_and_skip_covered_terms():
-    reqs = [
-        {"term": "Influence VPs", "tier": "competency", "status": "positionable", "kind": "soft", "ids": []},
-        {"term": "Databricks", "tier": "tool", "status": "gap", "kind": "hard", "ids": []},
-        {"term": "Python", "tier": "tool", "status": "covered", "kind": "hard", "ids": []},
-    ]
-    assert [c["name"] for c in interview.skill_checks(reqs)] == ["Databricks", "Influence VPs"]
 
 
 def test_questions_parse_and_fall_back(monkeypatch):

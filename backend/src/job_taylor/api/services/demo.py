@@ -122,7 +122,7 @@ def clear_sample(paths: Paths) -> dict:
     if not is_loaded(paths):
         raise SampleError("No sample data is loaded.")
     marker = json.loads(paths.sample_marker.read_text(encoding="utf-8"))
-    edited = input_hashes(paths) != marker.get("hashes")
+    edited = input_hashes(paths) != marker.get("hashes") or paths.signoffs_path.exists()
     store = ProjectStore(paths.projects_dir, paths.trash_dir)
     backup = None
     if edited:
@@ -133,6 +133,7 @@ def clear_sample(paths: Paths) -> dict:
     for f in list(paths.input_dir.glob("in_profile*")) + list(paths.input_dir.glob("in_resume*")):
         f.unlink(missing_ok=True)
     paths.fact_bank_path.unlink(missing_ok=True)
+    paths.signoffs_path.unlink(missing_ok=True)  # the sample person's answers say nothing about the user
     for pid in marker.get("projects", []):
         d = store.dir(pid)
         if d.exists():

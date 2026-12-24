@@ -1,0 +1,62 @@
+"""Signing off grey areas in the app: saved once, used everywhere, and easy to take back."""
+
+import json
+
+from support import JOB_TEXT
+
+LINE = "Added incrementality tests to a program of 40+ A/B tests per year."
+
+
+def save(client, *items):
+    return client.post("/api/signoffs", json={"items": list(items)})
+
+
+def lint(client, pid, result):
+    return client.post(f"/api/projects/{pid}/lint", json=result).json()
+
+
+def test_a_yes_backs_the_skill_and_its_line_and_can_be_taken_back(client, workspace):
+    pid = client.post("/api/projects", json={"job_text": JOB_TEXT}).json()["project"]["id"]
+    result = {"summary": "", "experience": [], "skills": ["Looker"]}
+    assert lint(client, pid, result)["counts"]["warning"] == 1
+
+    saved = save(client, {"skill": "Looker", "status": "yes"},
+                 {"skill": "Incrementality Testing", "status": "yes", "line": LINE, "employer": "Northwind Traders"}).json()["items"]
+    assert [s["n"] for s in saved] == [9001, 9002]
+    assert lint(client, pid, result)["counts"]["warning"] == 0
+    fact = client.get(f"/api/projects/{pid}/facts").json()["F9002"]
+    assert fact["text"] == LINE and fact["employer"] == "Northwind Traders"
+
+    cited = {**result, "skills": [], "experience": [{"company": "Northwind Traders", "bullets": [{"text": LINE, "ids": ["F9002"]}]}]}
+    assert lint(client, pid, cited)["counts"] == {"error": 0, "warning": 0, "info": 0}
+    assert client.delete("/api/signoffs/9002").status_code == 200
+    after = lint(client, pid, cited)
+    assert after["counts"]["error"] == 0 and "took back" in json.dumps(after), "an older resume is flagged, never blocked"
+    assert client.delete("/api/signoffs/9002").status_code == 404
+    assert save(client, {"skill": "BigQuery", "status": "yes"}).json()["items"][-1]["n"] == 9003, "a number is never reused"
+
+
+def test_a_new_answer_replaces_the_old_one_and_a_repeat_changes_nothing(client):
+    first = save(client, {"skill": "Looker", "status": "no"}).json()["items"]
+    assert save(client, {"skill": "looker", "status": "no"}).json()["items"][0]["n"] == first[0]["n"]
+    items = save(client, {"skill": "Looker", "status": "yes"}).json()["items"]
+    assert [(i["skill"], i["status"]) for i in items] == [("Looker", "yes")]
+
+
+def test_the_never_claim_list_still_wins(client, workspace):
+    workspace.deny_path.write_text("(?i)looker\n", encoding="utf-8")
+    refused = save(client, {"skill": "Looker", "status": "yes"})
+    assert refused.status_code == 422 and "never-claim" in refused.json()["detail"]
+    assert save(client, {"skill": "Looker", "status": "no"}).status_code == 200
+
+
+def test_the_sample_persons_answers_go_with_the_sample(tmp_path):
+    from job_taylor.api.services import demo
+    from job_taylor.api.storage.paths import Paths
+
+    paths = Paths(tmp_path)
+    paths.ensure()
+    paths.signoffs_path.write_text('{"items": []}', encoding="utf-8")
+    paths.sample_marker.write_text('{"projects": []}', encoding="utf-8")
+    demo.clear_sample(paths)
+    assert not paths.signoffs_path.exists()

@@ -3,6 +3,7 @@ scrubbed environment, cwd outside this repo)."""
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,6 +110,22 @@ def invoke_claude(
         sys.exit(f"claude CLI reported an error: {envelope.get('result')}")
 
     return envelope.get("result", "")
+
+
+def ask_for_json(system_prompt: str, message: str, model: str | None = None, effort: str | None = None, tries: int = 2) -> dict | None:
+    """One text-only call that must answer with a JSON object, asked again once when the reply can't
+    be read. None when it still can't; a CLI failure raises SystemExit like invoke_claude()."""
+    for _ in range(tries):
+        raw = strip_code_fence(invoke_claude(find_claude_cli(), system_prompt, message, model, effort))
+        found = raw[raw.find("{") : raw.rfind("}") + 1]
+        for text in (found, re.sub(r",(\s*[}\]])", r"\1", found)):  # a trailing comma is the usual slip
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(parsed, dict):
+                return parsed
+    return None
 
 
 def strip_code_fence(text: str) -> str:

@@ -391,6 +391,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/signoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Signoffs */
+        get: operations["list_signoffs_api_signoffs_get"];
+        put?: never;
+        /** Save Signoffs */
+        post: operations["save_signoffs_api_signoffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signoffs/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Signoff */
+        delete: operations["forget_signoff_api_signoffs__n__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{pid}/interview": {
         parameters: {
             query?: never;
@@ -439,8 +474,8 @@ export interface paths {
         put?: never;
         /**
          * Save Answers
-         * @description Persist the interview: answers become fact-bank entries, confirmed skills go on the profile,
-         *     and the whole transcript is saved for this project's next generation.
+         * @description Persist the interview: answers become fact-bank entries, and the transcript is
+         *     saved for this project's next generation. Skills go through /api/signoffs.
          */
         post: operations["save_answers_api_projects__pid__interview_answers_post"];
         delete?: never;
@@ -1484,28 +1519,6 @@ export interface components {
              * @default []
              */
             answers: components["schemas"]["InterviewAnswer"][];
-            /**
-             * Skills
-             * @default []
-             */
-            skills: components["schemas"]["InterviewSkill"][];
-        };
-        /** InterviewSkill */
-        InterviewSkill: {
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @default hard
-             */
-            kind: string;
-            /** Status */
-            status: string;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
         };
         /** Job */
         Job: {
@@ -1864,6 +1877,38 @@ export interface components {
              * @default false
              */
             interview_default: boolean;
+        };
+        /** SignOffDecision */
+        SignOffDecision: {
+            /** Skill */
+            skill: string;
+            /**
+             * Term
+             * @default
+             */
+            term: string;
+            /**
+             * Kind
+             * @default hard
+             */
+            kind: string;
+            /** Status */
+            status: string;
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /**
+             * Employer
+             * @default general
+             */
+            employer: string;
+        };
+        /** SignOffsBody */
+        SignOffsBody: {
+            /** Items */
+            items: components["schemas"]["SignOffDecision"][];
         };
         /** SuggestBody */
         SuggestBody: {
@@ -2655,6 +2700,90 @@ export interface operations {
                 "application/json": components["schemas"]["PhraseBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_signoffs_api_signoffs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    save_signoffs_api_signoffs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOffsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_signoff_api_signoffs__n__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

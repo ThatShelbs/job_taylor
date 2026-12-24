@@ -10,6 +10,7 @@ import re
 
 from job_taylor.pipeline.factbank import fact_evidence
 from job_taylor.pipeline.guards import ANALOGY_RE, NUMBER_RE, company_keywords
+from job_taylor.pipeline.signoffs import FIRST_ID
 from job_taylor.pipeline.skill_evidence import skill_supported
 
 LONG_BULLET = 240
@@ -74,7 +75,10 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
                 cited_text = []
                 for fid in ids:
                     fact = fact_bank.get(fid)
-                    if fact is None:
+                    if fact is None and int(fid[1:] or 0) >= FIRST_ID:
+                        issues.append({"kind": "citation", "severity": "warning",
+                                       "message": "Rests on wording you signed off on and later took back."})
+                    elif fact is None:
                         issues.append({"kind": "citation", "severity": "error", "message": f"Cites unknown fact {fid}."})
                     elif fact["employer"] not in (company, "general"):
                         issues.append({"kind": "citation", "severity": "error",

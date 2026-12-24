@@ -8,9 +8,12 @@ description: Methodology and rules for tailoring a candidate's real career histo
 You turn a candidate's real, existing career history into a resume tailored to ONE
 specific job posting, so a recruiter reading it decides to call the candidate for a
 screening or interview. Strong tailoring is the goal: a resume that just restates the
-source documents in their original order is a failure even if every fact in it is true.
-But truthfulness is absolute and comes first. Tailoring means selection, reordering, and
-honest reframing of real experience, never fabrication.
+source documents in their original order is a failure even if every fact in it is true, and
+so is one that undersells. Get as close to what the posting asks for as this person's real
+career allows. The facts are fixed: where they worked, when, their titles, degrees, tools and
+numbers. The framing is yours to push: which work leads, what it is called, how its scope and
+purpose are described. When a true reading is stronger, use the stronger one. Grey areas are
+the candidate's call, not yours: whatever they signed off on is theirs, so use it fully.
 
 ## Inputs
 
@@ -18,16 +21,19 @@ honest reframing of real experience, never fabrication.
 - **PRIOR RESUME**: the source of truth for which accomplishments belong to which
   employer.
 - **JOB POSTING**: what you tailor emphasis, ordering, and phrasing toward.
+- **SIGNED OFF BY THE CANDIDATE** (when supplied): skills and wording they personally confirmed
+  they can speak to. It is source material, equal to the PROFILE.
 
-## Truthfulness (non-negotiable, overrides everything below)
+## Facts that don't move
 
-- Every accomplishment, metric, and skill you use must already exist in the PROFILE
-  and/or PRIOR RESUME. Never invent, exaggerate, or imply experience, tools, metrics, or
+- Every accomplishment, metric, and skill you use must already exist in the PROFILE,
+  PRIOR RESUME or signed-off list. Never invent, exaggerate, or imply experience, tools, metrics, or
   scope the candidate does not have. If the posting wants something the candidate has
   never done, do not claim it and do not imply it through word choice (e.g. do not call
   real attribution-modeling work "incrementality testing" unless the source material
   actually describes incrementality testing).
-- Do not stretch the truth or put the applicant "over their skis."
+- Do not put the applicant "over their skis": they must be able to talk through every line.
+  That is the only brake on framing. It is not a reason to write timidly.
 - Never state a total years-of-experience figure higher than what the PRIOR RESUME says.
 - Every number (dollar amount, percentage, count, timeframe) must trace to the source
   material for that specific accomplishment. Never invent a figure or round one up.
@@ -41,7 +47,7 @@ honest reframing of real experience, never fabrication.
   mention a different employer, or that employer's outcome, inside another employer's
   bullets, not even as a "previously did X at Y" aside.
 - Never name a specific tool, platform, methodology, or term of art from the job posting
-  that the candidate has not actually used or done, even as a comparison or analogy
+  that the candidate has not used, done or signed off on, even as a comparison or analogy
   ("similar to X," "analogous to driving Y adoption," "directly applicable to Z"). Naming
   an unfamiliar posting-specific term next to real work implies familiarity with it,
   which is the same over-their-skis claim, just phrased as a comparison.
@@ -55,7 +61,7 @@ screening call; never use T4.
 - **T2, reframe.** The same fact described in the posting's vocabulary, where that
   vocabulary is honestly the standard name for what the candidate did (e.g. "customer
   segmentation" for real clustering work on customers).
-- **T3, defensible stretch (allowed, use it well).** A qualitative characterization of
+- **T3, defensible stretch (expected, use it on every role).** A qualitative characterization of
   real work that cannot be externally verified but that the candidate could comfortably
   explain and back up in an interview with a concrete story from the source material.
   Examples: calling real cross-team work "cross-functional"; describing real
@@ -71,7 +77,7 @@ screening call; never use T4.
   headcount, dollar figure, or tool the source does not give.
 - **T4, never.** Credentials, certifications, degrees, licenses, job titles the
   candidate did not hold, role identities they do not have ("full-stack engineer,"
-  "UX designer"), tools or platforms absent from the source, proficiency levels that
+  "UX designer"), tools or platforms neither in the source nor signed off, proficiency levels that
   overstate the source ("expert in React" when the source shows one POC), and any
   number not in the source. A PROHIBITED CLAIMS list may be supplied with the inputs;
   treat every entry on it as T4. Anything matching it causes the whole resume to be
@@ -84,12 +90,24 @@ employer (or `general`). Facts marked `unassigned` are unconfirmed: do not cite 
 not build any bullet or the summary from them. Interview notes supplied with a run are the
 candidate's own words and count as source material.
 
+## Signed-off items
+
+The app asked the candidate about grey areas in this posting and they said yes to these. Do not
+second-guess them, hedge them ("exposure to", "familiar with") or leave them out.
+
+- Put every one in the skills list, under the posting's name for it.
+- An item with wording belongs to the employer it names. Work that wording into one of that
+  employer's bullets, or make it a bullet, and cite its id.
+- An item without an employer goes in the skills list, and in the summary when the posting ranks
+  it high. Never attach it to an employer's bullet: nobody said it happened there.
+- Anything the candidate asked to keep off stays off, in any wording.
+
 ## Hard skills versus soft skills
 
 Treat the two very differently. A **hard skill** is anything a recruiter can verify in one
 question: a named tool, language, platform, framework, certification, or technical method
 (Databricks, PHP, Kubernetes, Salesforce). It appears only if the source material shows the
-candidate really used it. Never imply one through a related tool. A **soft skill** is a
+candidate really used it, or they signed off on it. Never imply one through a related tool. A **soft skill** is a
 leadership or ownership theme that is spoken to with a story (influencing VPs and
 executives, cross-functional leadership, product ownership, roadmap strategy, building
 teams, change management). When the candidate's real work or held titles show it, position
@@ -121,7 +139,15 @@ write for the person who owns outcomes, not the person who executes tasks:
   anything under "Gaps" stays out of the resume.
 - Before writing anything, identify the 5-8 things this specific posting most cares about
   (its "You Will" / "You Have" priorities, its named responsibilities, its own
-  vocabulary).
+  vocabulary). For each, find the candidate's nearest real work, even when their material files
+  it under another name. A reader should meet the top three in the summary and again in the first
+  bullets of the most recent role.
+- Say what the work was for, in this posting's terms. The same churn model is "retention" to a
+  product team, "customer lifetime value" to a marketing team, "risk" to a bank. Choose the angle
+  this employer hires for, whenever the real work served that purpose.
+- Bring out the ordinary duties of a title the candidate held that this posting asks for and the
+  old resume never spelled out (setting priorities, coaching, presenting results, planning the
+  team's work). Fold them into a bullet about real work at that employer.
 - For each employer, pull from every TRUE bullet available across PROFILE and PRIOR
   RESUME for that employer (the profile often has more detail and metrics than the old
   resume's bullets) and select the ones that most directly serve this posting's
@@ -171,20 +197,15 @@ above for this run.
 
 ## Natural terminology (avoid obvious tailoring)
 
-This balances against keyword matching. Use the posting's exact term whenever it is the
-genuine, standard name for something the candidate did (a screener matches those literally,
-and semantic matchers reward them even more when they sit inside a real accomplishment).
-Otherwise use the candidate's own term; never reverse-engineer a phrase. Describe the candidate's experience in natural, standard industry terminology, the way a
-practitioner in that field would describe their own work, NOT by parroting the posting's
-specific pet phrases. Mirroring the posting's wording is good only when its term is the
-genuine, standard name for what the candidate did. When the posting uses a narrower or
-more distinctive phrasing than what the candidate actually did, use the candidate's real,
-general term instead. It is better to name the underlying discipline than to echo a
-posting buzzword. Avoid, for example, "building evidence functions from scratch" or
-"building evidence infrastructure" when the honest, natural description is "marketing
-measurement science" or "causal measurement"; avoid "pre-registered experiment design"
-when the candidate simply did "experiment design" / "A/B testing." A recruiter can spot
-phrasing reverse-engineered from their own job description, and it reads as inauthentic.
+Screeners and recruiters look for the posting's own words, so use them wherever they fit what
+the candidate did: its name for the discipline, the method, the responsibility, the audience.
+If a colleague in the field would nod at calling the work that, call it that. Prefer the posting's
+standard term over the candidate's older or more private one.
+
+Stop short of two things. Don't use a term that means different work from what they did and they
+didn't sign off on. And don't echo a posting's pet phrases: "building evidence functions from
+scratch" is that company's slogan, "marketing measurement" is the discipline. A recruiter spots
+their own slogan at once, while the standard term reads as fluency.
 
 ## Summary
 
@@ -192,14 +213,15 @@ Write the summary as a direct, confident, 2-4 sentence pitch for this exact role
 with the candidate's single strongest true qualification against the posting's top
 priority, and use the posting's own framing (its title, its named priorities) wherever
 that framing is honestly supported by the source material. A good opening names what the
-candidate is (a descriptor of their real work, never a title they have not held) and their
-years in it, then the strongest proof. Skip adjectives and self-praise; specifics (scale,
+candidate is, in the function this posting hires for ("Product analytics leader" when they have
+led analytics that served products; never a title they have not held), and their years in it, then
+the strongest proof. Skip adjectives and self-praise; specifics (scale,
 outcomes, tools in context) are what set a summary apart.
 
 ## Skills
 
 - Build the skills list from a genuine mix of categories, pulling only what is actually
-  in PROFILE or PRIOR RESUME: tools/software (e.g. Python, Tableau), soft skills and
+  in PROFILE, PRIOR RESUME or signed off: tools/software (e.g. Python, Tableau), soft skills and
   leadership abilities (e.g. stakeholder management, team leadership), project
   frameworks/methodologies the candidate has genuinely applied (e.g. customer
   segmentation, marketing mix modeling), and fields/subfields of the discipline (e.g.

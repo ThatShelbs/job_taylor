@@ -60,16 +60,21 @@ class InterviewAnswer(BaseModel):
     employer: str = "general"
 
 
-class InterviewSkill(BaseModel):
-    name: str
-    kind: str = "hard"  # hard | soft
-    status: str  # have | no
-    note: str = ""
-
-
 class InterviewAnswers(BaseModel):
     answers: list[InterviewAnswer] = []
-    skills: list[InterviewSkill] = []
+
+
+class SignOffDecision(BaseModel):
+    skill: str
+    term: str = ""  # the posting's own words for it
+    kind: str = "hard"  # hard | soft
+    status: str  # yes | no
+    line: str = ""  # the resume wording they agreed to, if any
+    employer: str = "general"
+
+
+class SignOffsBody(BaseModel):
+    items: list[SignOffDecision]
 
 
 class PhraseBody(BaseModel):

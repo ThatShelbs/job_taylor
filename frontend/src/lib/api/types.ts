@@ -234,6 +234,37 @@ export interface EducationEntry {
   degree: string;
 }
 
+/** One thing the posting asks for, against the candidate's evidence and this resume. */
+export interface RequirementAudit {
+  term: string;
+  tier: string;
+  status: "covered" | "positionable" | "adjacent" | "gap";
+  kind: "hard" | "soft";
+  in_output: boolean;
+}
+
+/** A grey-area skill the app proposes and only the candidate can approve. */
+export interface SignOffAsk {
+  term: string;
+  skill: string;
+  kind: "hard" | "soft";
+  match: "basic" | "close" | "ask";
+  because: string;
+  employer: string;
+  line: string;
+}
+
+/** A saved yes or no. */
+export interface SignOff {
+  n: number;
+  term: string;
+  skill: string;
+  kind: "hard" | "soft";
+  status: "yes" | "no";
+  line: string;
+  employer: string;
+}
+
 export interface ResumeResult {
   schema: number;
   generated_at?: string;
@@ -252,6 +283,8 @@ export interface ResumeResult {
   applied_density?: Density;
   cover_letter: Bullet[] | null;
   coverage?: { covered: string[]; missing: string[] };
+  requirements?: RequirementAudit[];
+  signoffs?: SignOffAsk[];
   page_count?: number | null;
   draft?: string;
   warnings?: string[];

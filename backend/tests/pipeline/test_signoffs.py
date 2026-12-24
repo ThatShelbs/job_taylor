@@ -1,0 +1,108 @@
+"""Grey areas: what is proposed, what a yes or no changes, and what never becomes a one-tap claim."""
+
+import json
+
+import pytest
+
+from job_taylor.pipeline import posting_match as pm
+from job_taylor.pipeline import signoffs as so
+from job_taylor.pipeline.posting_analysis import build_requirement_map, missing_skill_names
+
+BANK = {
+    "F001": {"id": "F001", "employer": "Acme", "text": "Ran 40+ A/B tests per year.", "tags": [], "metrics": []},
+    "F002": {"id": "F002", "employer": "Borealis", "text": "Built Tableau dashboards.", "tags": [], "metrics": []},
+    "F003": {"id": "F003", "employer": "unassigned", "text": "Maybe did a thing.", "tags": [], "metrics": []},
+}
+SOURCE = "Ran 40+ A/B tests per year. Built Tableau dashboards. Hired and developed analysts."
+COMPANIES = ["Acme", "Borealis"]
+
+
+def req(term, tier="must", kind="hard", status="gap", tool=False):
+    return {"term": term, "tier": tier, "kind": kind, "status": status, "ids": [], "tool": tool}
+
+
+def check(item, r=None, deny=()):
+    return pm.check_proposal(item, r or req("Incrementality testing"), BANK, SOURCE, COMPANIES, list(deny))
+
+
+def yes(skill, line="", employer="general", term=None):
+    return {"term": term or skill, "skill": skill, "status": "yes", "line": line, "employer": employer, "kind": "hard"}
+
+
+@pytest.mark.parametrize("term", ["PMP certification", "Master's degree", "8+ years in analytics", "Active security clearance", "CPA", "RN license"])
+def test_what_a_background_check_settles_is_never_a_one_tap_claim(term):
+    assert pm.open_requirements([req(term)], []) == []
+    assert check({"match": "close", "skill": term}) is None
+
+
+def test_a_proposed_line_never_brings_a_new_figure_or_another_employer():
+    good = check({"match": "close", "skill": "Incrementality Testing", "ids": ["F001"], "employer": "Acme",
+                  "line": "Added incrementality tests to a program of 40+ A/B tests per year."})
+    assert good["line"] and good["employer"] == "Acme"
+    for line in ("Ran 90 incrementality tests.", "Ran incrementality tests at Borealis."):
+        assert check({"match": "close", "skill": "X", "ids": ["F001"], "employer": "Acme", "line": line})["line"] == ""
+
+
+def test_shown_needs_proof_and_a_tool_must_be_named():
+    hiring = req("Hiring", kind="soft")
+    assert check({"match": "shown", "skill": "Hiring", "quote": "hired and developed analysts"}, hiring)["match"] == "shown"
+    assert check({"match": "shown", "skill": "Hiring", "quote": "hired forty people"}, hiring)["match"] == "close"
+    assert check({"match": "shown", "skill": "Hiring", "ids": ["F003", "F999"]}, hiring)["match"] == "close"
+    looker = check({"match": "shown", "skill": "Looker", "ids": ["F002"], "employer": "Borealis", "line": "Built Looker."}, req("Looker", tool=True))
+    assert (looker["match"], looker["line"], looker["employer"]) == ("close", "", "general")
+
+
+def test_never_claim_list_and_earlier_noes_are_not_proposed():
+    import re
+    assert check({"match": "close", "skill": "Looker"}, req("Looker", tool=True), [re.compile("looker", re.I)]) is None
+    no = [{"skill": "Looker", "term": "Looker", "status": "no"}]
+    assert pm.open_requirements([req("Looker"), req("BigQuery")], no) == [req("BigQuery")]
+
+
+def test_an_unreadable_reply_costs_the_suggestions_not_the_resume(monkeypatch):
+    monkeypatch.setattr(pm, "ask_for_json", lambda *a, **k: None)
+    assert pm.match_requirements([req("Looker")], [], "m", BANK, SOURCE, COMPANIES, []) == []
+
+
+def test_a_yes_is_source_material_everywhere(tmp_path):
+    path = tmp_path / "signoffs.json"
+    line = "Added incrementality tests to the program."
+    path.write_text(json.dumps({"items": [yes("Looker"), yes("Incrementality Testing", line, "Acme"), {"bad": 1}]}), encoding="utf-8")
+    signed = so.load_signoffs(path)
+    bank = so.merge_into_bank(BANK, signed, COMPANIES)
+    assert bank["F9002"]["text"] == line
+    assert bank["F9002"]["employer"] == "Acme" and "F9001" not in bank, "a skill with no line can't be cited for a job"
+    assert so.merge_into_bank(None, signed, COMPANIES) is None
+    reqs = build_requirement_map({"tools": ["Looker"]}, SOURCE + so.signoff_text(signed), bank, {})
+    assert reqs[0]["status"] == "covered"
+    block = so.signoff_block(signed, bank, ["looker", "incrementality testing"])
+    assert "- Looker\n" in block and "[F9002]" in block
+    assert "Looker" not in so.signoff_block(signed, bank, ["python"]), "only where this posting asks for it"
+    assert so.load_signoffs(tmp_path / "missing.json") == []
+
+
+@pytest.mark.parametrize("before, after", [
+    ("Built dashboards in Tableau and Looker for teams.", "Built dashboards in Tableau for teams."),
+    ("Built Tableau and Looker dashboards.", "Built Tableau dashboards."),
+    ("Built Looker and Tableau dashboards.", "Built Tableau dashboards."),
+    ("Used Tableau, Looker, and SQL.", "Used Tableau, and SQL."),
+])
+def test_a_tool_confirmed_without_a_place_stays_out_of_a_jobs_history(before, after):
+    assert so.keep_out_of_bullets({"Borealis": [before]}, [yes("Looker")], SOURCE) == {"Borealis": [after]}
+
+
+def test_a_tool_confirmed_with_its_place_stays():
+    signed = [yes("Looker", "Built Looker dashboards for sales.", "Acme")]
+    assert so.keep_out_of_bullets({"Acme": ["Built Looker dashboards."]}, signed, SOURCE) == {"Acme": ["Built Looker dashboards."]}
+
+
+def test_level_words_doubles_and_years_dont_hide_what_they_have():
+    analysis = {"must_have": ["Expert SQL", "8+ years in analytics", "15+ years in analytics"], "tools": ["SQL"]}
+    reqs = build_requirement_map(analysis, "11 years of experience. SQL.", None, {})
+    assert [(r["term"], r["status"]) for r in reqs][:2] == [("Expert SQL", "covered"), ("8+ years in analytics", "covered")]
+    assert reqs[2]["status"] != "covered" and len(reqs) == 3 and reqs[0]["tool"]
+
+
+def test_backed_skills_the_draft_forgot_are_named():
+    reqs = [{**req("Expert SQL", status="covered")}, {**req("Hiring", kind="soft", status="covered")}, req("Looker")]
+    assert missing_skill_names(reqs, "Built things.") == ["Expert SQL"]
