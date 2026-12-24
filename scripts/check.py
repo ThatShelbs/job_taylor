@@ -38,6 +38,8 @@ def checks() -> list[tuple[str, list[str], Path]]:
     py, npm = sys.executable, shutil.which("npm") or "npm"
     out = [(f"pytest {name}", [py, "-m", "pytest", "-q", "-p", "no:cacheprovider", *files], BACKEND)
            for name, files in pytest_groups().items()]
+    # CI loads every test file in one process, where two files with the same name clash; the groups above can't see that.
+    out.append(("pytest loads as one suite", [py, "-m", "pytest", "-q", "--collect-only", "-p", "no:cacheprovider"], BACKEND))
     out.append(("ruff", [py, "-m", "ruff", "check", "backend", "scripts", "examples"], ROOT))
     out.append(("no personal data", [py, "scripts/check_no_personal_data.py"], ROOT))
     if (FRONTEND / "node_modules").is_dir():

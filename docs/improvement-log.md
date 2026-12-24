@@ -19,7 +19,7 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 - **Also:** a tool confirmed without a place is kept out of every job's bullets. An unreadable
   reply is asked for again. A few forgotten skills go into the list instead of costing a second draft.
 - **Proof:** in the real app, the same posting went from 13 backed asks to 25 after signing off, one
-  page, nothing flagged. A run takes about 25 seconds. `test_signoffs.py` in both test folders.
+  page, nothing flagged. A run takes about 25 seconds. `pipeline/test_signoffs.py`, `api/test_signoffs_api.py`.
 
 ### 9. A headline, real numbers, and no padding (2026-12-23)
 
