@@ -88,7 +88,7 @@ def _requirement_lines(requirements: list | None) -> list:
         f"## Requirement evidence ({sum(r['status'] == 'covered' for r in requirements)}/{len(requirements)} supported)",
         "",
         "Each requirement the posting names, the evidence in your materials, and where the resume "
-        "uses it. Be ready to speak to every line marked used; gaps are honest gaps.",
+        "uses it. Be ready to speak to every line marked used; a gap is something nothing in your materials shows yet, so say yes to it in the app if it is yours.",
         "",
         "| Requirement | Posting tier | Evidence | On resume |",
         "|---|---|---|---|",

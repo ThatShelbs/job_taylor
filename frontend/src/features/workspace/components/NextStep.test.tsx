@@ -21,6 +21,11 @@ it("says a clean resume is ready and records the application in one click", asyn
   expect(on.onApplied).toHaveBeenCalled();
 });
 
+it("doesn't say apply while there are quick questions left", () => {
+  render(<NextStep project={project} lint={lint(0)} openQuestions={4} applying={false} onReview={vi.fn()} onApplied={vi.fn()} />);
+  expect(screen.getByText(/each yes you add above/i)).toBeInTheDocument();
+});
+
 it("points at what needs a look first", async () => {
   const on = show(project, 2);
   expect(screen.getByText(/2 things to check/i)).toBeInTheDocument();

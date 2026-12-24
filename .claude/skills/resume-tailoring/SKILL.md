@@ -101,15 +101,17 @@ second-guess them, hedge them ("exposure to", "familiar with") or leave them out
   or working-style item belongs in a bullet or the summary, where it reads as real; list it as a
   skill only when neither has room for it.
 - An item with wording belongs to the employer it names. Work that wording into one of that
-  employer's bullets, or make it a bullet, and cite its id.
+  employer's bullets, or make it a bullet, and cite its id. The wording can be a few plain words
+  about what they used it for ("Looker: weekly sales dashboards"): write that as a proper bullet or
+  clause ("Built weekly sales dashboards in Looker"), adding nothing they didn't say.
 - An item with an employer but no wording was used in that job. Name it where a practitioner would,
   inside the bullet about the work it is normally used for ("..., using Power BI"), and cite its id.
   Never write a bullet or a clause about merely using it.
-- An item without an employer goes in the skills list, and in the summary when the posting ranks
-  it high. Never attach it to an employer's bullet: nobody said it happened there. They confirmed
-  knowing it, no more, so the summary names it among what they work with ("skilled in X and Y"),
-  two or three at most and never an everyday one (Excel, Zoom, Microsoft Office).
-  Never "owns", "led", "built" or "launched" for one of these.
+- An item without an employer goes in the skills list and nowhere else. Never attach it to an
+  employer's bullet: nobody said it happened there. Leave it out of the summary too: "Skilled in X"
+  with no job that shows X is the first line a recruiter doubts.
+- A yes means they can do it, not that they ran it. Never write "owns", "led", "built" or "launched"
+  from a sign-off unless its wording says so: a first point of contact does not "own relationships".
 - A DETAILS block holds figures and results the candidate just gave. They are the most persuasive
   thing on the page: put each one that suits this posting inside the bullet about that work, cite its
   id, and keep the figure exactly as given. A figure given with an estimate word keeps it ("about").
@@ -217,6 +219,8 @@ above for this run.
   questions".
 - A channel, tool, audience, place or method is a fact like any other. When the posting says "email,
   chat and phone" and the candidate's material says calls, the resume says calls.
+- A number keeps the thing the candidate counted. "5 to 6 patients per shift" is not "a caseload of
+  5 to 6 patients" because the posting has caseloads; people in the field see the swap at once.
 - Vary how bullets open and how long they are. Do not start two bullets in a role with the
   same verb, and avoid reusing the same verb across roles when a plain alternative exists.
 
@@ -259,6 +263,10 @@ candidate is, in the function this posting hires for ("Product analytics leader"
 led analytics that served products; never a title they have not held), and their years in it, then
 the strongest proof. Skip adjectives and self-praise; specifics (scale,
 outcomes, tools in context) are what set a summary apart.
+
+Don't retell the bullets: recruiters read both and call it padding. Repeat one result at most, the
+strongest for this posting. Give the rest to what only a summary can say from the material: the
+span of the work, the kinds of customers, sites or teams, and how it lines up with this role.
 
 ## Skills
 

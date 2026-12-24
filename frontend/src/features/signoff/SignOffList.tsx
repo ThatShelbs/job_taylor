@@ -143,6 +143,15 @@ export function SignOffList({
                           options={[{ value: "general", label: "No one job" }, ...companies.map((c) => ({ value: c, label: c }))]}
                           className="h-8 w-52"
                         />
+                        {answer.employer && answer.employer !== "general" && (
+                          <Input
+                            aria-label={`What you used ${a.skill} for`}
+                            value={answer.line}
+                            onChange={(e) => onChange({ ...answers, [a.skill]: { ...answer, line: e.target.value } })}
+                            placeholder="What for? A few words puts it in a bullet, not just the skills list"
+                            className="h-8 text-[13px] text-foreground"
+                          />
+                        )}
                       </div>
                     )}
                   </li>

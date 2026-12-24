@@ -196,6 +196,13 @@ def test_the_app_own_wording_is_not_their_material():
     assert len(WARNINGS) == 1 and "Borealis" in WARNINGS[0]
 
 
+def test_one_name_in_two_spellings_is_one_warning():
+    WARNINGS.clear()
+    signed = [yes("Readmission Reduction", term="Readmission reduction")]
+    so.keep_out_of_bullets({"Acme": ["Supported readmission reduction on the unit."]}, signed, SOURCE)
+    assert len(WARNINGS) == 1
+
+
 def test_an_employer_no_longer_on_the_resume_is_not_every_employer():
     assert "F9001" not in so.merge_into_bank(BANK, [yes("Looker", employer="Acme Inc")], COMPANIES)
 

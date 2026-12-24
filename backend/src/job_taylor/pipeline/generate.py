@@ -10,7 +10,7 @@ from job_taylor.config import DRAFT_EFFORT, EFFORT
 
 from .cover_letter import draft_cover_letter, validate_cover_letter
 from .coverage import keyword_coverage
-from .extra_sections import career_years, collect_extra_sections, without_repeats
+from .extra_sections import career_years, collect_extra_sections, without_certifications, without_repeats
 from .factbank import fact_evidence, split_citation, validate_citations
 from .guards import (
     drop_unverified_skills,
@@ -232,7 +232,6 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     if analysis:
         skills = apply_acronym_pairs(skills, analysis["acronym_pairs"], job_text)
         warn_unsupported_title(summary, analysis["target_title"], ctx["source_text"])
-    skill_groups = build_skill_groups(skills, tailored["draft"])
     warn_unplaced(signoffs, unique_companies(jobs))
     warn_declined([headline, summary, *(b for bs in bullets_by_company.values() for b in bs)], signoffs)
     own_evidence = ctx["source_text"] + "\n" + fact_evidence(fact_bank)
@@ -249,6 +248,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     extra_sections, bullets_by_company = without_repeats(
         [s for s in extra_sections if s["key"] in shown], bullets_by_company, unique_companies(jobs)
     )
+    skills = without_certifications(skills, extra_sections)
+    skill_groups = build_skill_groups(skills, tailored["draft"])
     extra_sections += hidden  # kept with the result, so the Design tab can still show them
     violations = find_deny_violations("\n".join(x for x in (headline, summary) if x), bullets_by_company, skills, deny_patterns, extra_sections)
     if violations:
@@ -277,6 +278,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         )
 
     output_text = "\n".join([headline, summary, *(b for bs in bullets_by_company.values() for b in bs), *skills])
+    # A license is on the page in its own section, so the posting's ask for it is met there.
+    output_text += "\n" + "\n".join(i for s in extra_sections if s["key"] == "certifications" and s["key"] in shown for i in s["items"])
     covered, missing = keyword_coverage(job_text, output_text, profile_skills, fact_bank)
     requirement_audit = audit_requirements(requirements, output_text, experience)
     print(

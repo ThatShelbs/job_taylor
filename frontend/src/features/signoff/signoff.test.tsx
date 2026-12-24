@@ -56,6 +56,20 @@ it("a long group shows the first few, and yes to all covers only those", async (
   expect(screen.getByRole("group", { name: "close 8" })).toBeInTheDocument();
 });
 
+it("what a skill was used for counts only at the job they named", () => {
+  const looker = [ask("Looker", "close")];
+  const at = (employer: string, line: string) => toDecisions(looker, { Looker: { status: "yes", line, employer } })[0].line;
+  expect(at("Northwind", "weekly sales dashboards")).toBe("Looker: weekly sales dashboards");
+  expect(at("Northwind", "Built Looker dashboards")).toBe("Built Looker dashboards");
+  expect(at("general", "weekly sales dashboards")).toBe("");
+});
+
+it("saying where a skill was used opens the question of what for", async () => {
+  render(<Harness />);
+  await pick("Looker", "Yes");
+  expect(screen.queryByLabelText("What you used Looker for")).toBeNull();
+});
+
 it("cleared wording lists the skill without tying it to the job", async () => {
   render(<Harness />);
   await pick("Attribution", "Yes");

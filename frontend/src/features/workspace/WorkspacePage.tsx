@@ -7,6 +7,7 @@ import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InterviewSheet } from "@/features/interview/InterviewSheet";
+import { openAsks } from "@/features/signoff/signoff";
 import { SignOffPanel } from "@/features/signoff/SignOffPanel";
 import { useJobs, useJobState } from "@/features/jobs/JobCenter";
 import { ContentEditor } from "./components/ContentEditor";
@@ -25,7 +26,7 @@ import { resumeFile } from "./files";
 import { useProjectActions } from "./hooks/useProjectActions";
 import { useWorkspaceDraft } from "./hooks/useWorkspaceDraft";
 import { api, projectFileUrl } from "@/lib/api/client";
-import { usePatchProject, useProject, useProjectFacts, useSystem } from "@/lib/api/queries";
+import { usePatchProject, useProject, useProjectFacts, useSignOffs, useSystem } from "@/lib/api/queries";
 import { isDone } from "@/lib/api/sse";
 import type { FileInfo, JobSummary, ProjectDetail } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
@@ -60,6 +61,7 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
   const { open: openJob } = useJobs();
   const { data: system } = useSystem();
   const { data: facts } = useProjectFacts(pid);
+  const { data: signOffs } = useSignOffs();
 
   const { draft, update, save, saveState, lint, resetSaved } = useWorkspaceDraft(detail);
   const { startJob, duplicate, remove, restoreVersion } = useProjectActions(project, resetSaved);
@@ -201,6 +203,7 @@ function Workspace({ detail }: { detail: ProjectDetail }) {
         <NextStep
           project={project}
           lint={lint}
+          openQuestions={openAsks(result?.signoffs, signOffs?.items).length}
           applying={patch.isPending}
           onReview={showFlagged}
           onApplied={() =>

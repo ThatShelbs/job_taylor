@@ -77,6 +77,22 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
   33 requirements, up from 11 of 34 (the posting is read afresh each run), still one page with nothing flagged.
   Tests for each change.
 
+### 13. What did you use it for? (2026-12-23)
+
+- **Seen:** eight blind comparisons by a model playing a skeptical recruiter, the version before this loop against
+  the current one. The gains came almost entirely from answered questions: 34 to 45 out of 100 before, 58 to 68 now
+  for the two people who had answered, but only a few points for the two who hadn't. The doubts repeated: skills listed
+  with no job that shows them, "Skilled in X" in the summary, the posting's nouns put on the person's numbers
+  ("a caseload of 5 to 6 patients"), a license listed as a skill.
+- **Changed:** saying where a skill was used now also asks what for, and a few words become a real bullet
+  ("logging order problems and returns in Zendesk"). A yes with no job stays in the skills list. The summary doesn't
+  retell the bullets. Numbers keep the thing the person counted. A certificate already on the page isn't repeated as
+  a skill. While questions are open, the finished resume no longer says "apply".
+- **Proof:** six more comparisons, all won by the new version. The nurse: 28 to 30 before, 35 to 38 without any
+  answers; in the round with answers, 18 to 22 before and 40 to 42 after. The administrator with answers: 25 to 35
+  before, 45 to 58 after. It is a model's opinion, not callbacks, and the answers were made up for the test. The
+  last two rules (skill-only answers out of the summary, licenses out of the skills) came after those scores.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

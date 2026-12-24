@@ -7,6 +7,7 @@ import re
 
 from .roles import shared_words
 from .runtime import warn
+from .skill_evidence import is_checkable, states_license
 from .sources import paras_and_name
 
 # Heading text (lowercased, trailing colon dropped) -> section key.
@@ -135,3 +136,10 @@ def career_years(jobs: list, this_year: int) -> float | None:
     """Years since the earliest dated role started, for the 1-vs-2-page default."""
     years = [int(y) for job in jobs for y in _YEAR_RE.findall(job.get("dates") or "")]
     return float(this_year - min(years)) if years else None
+
+
+def without_certifications(skills: list, sections: list) -> list:
+    """The skills minus any license or certificate the Certifications section on the page already
+    names: "RN License" beside "Registered Nurse, State of Ohio" reads as padding."""
+    named = [i for s in sections if s["key"] == "certifications" for i in s["items"]]
+    return [s for s in skills if not (is_checkable(s) and any(states_license(s, i) for i in named))]

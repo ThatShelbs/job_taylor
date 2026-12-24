@@ -50,3 +50,11 @@ def test_merge_orders_posting_terms_first_then_alphabetical():
     profile = {"tools": [], "skills": []}
     merged = merge_and_sort_skills(["Zeta", "Alpha", "Forecasting", "C++"], profile, "Forecasting and C++ and Zeta.")
     assert merged == ["C++", "Forecasting", "Zeta", "Alpha"]
+
+
+def test_a_certificate_on_the_page_is_not_also_a_skill():
+    from job_taylor.pipeline.extra_sections import without_certifications
+
+    sections = [{"key": "certifications", "title": "Certifications", "items": ["Registered Nurse (RN), State of Ohio", "BLS"]}]
+    assert without_certifications(["RN License", "BLS", "Wound Care", "ACLS"], sections) == ["Wound Care", "ACLS"]
+    assert without_certifications(["RN License"], []) == ["RN License"], "nowhere else on the page, so it stays"

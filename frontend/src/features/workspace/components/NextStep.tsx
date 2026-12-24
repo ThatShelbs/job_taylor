@@ -6,12 +6,15 @@ import type { LintResult, Project } from "@/lib/api/types";
 export function NextStep({
   project,
   lint,
+  openQuestions = 0,
   applying,
   onReview,
   onApplied,
 }: {
   project: Project;
   lint: LintResult | undefined;
+  /** Sign-offs still waiting in the panel above. */
+  openQuestions?: number;
   applying: boolean;
   onReview: () => void;
   onApplied: () => void;
@@ -33,7 +36,11 @@ export function NextStep({
       ) : (
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <Check className="size-4 shrink-0 text-success" />
-          <span>Nothing was flagged. Read it through once, then apply.</span>
+          <span>
+            {openQuestions
+              ? "Nothing was flagged. Each yes you add above brings it closer to the posting, then read it through and apply."
+              : "Nothing was flagged. Read it through once, then apply."}
+          </span>
         </span>
       )}
       <span className="flex gap-2">

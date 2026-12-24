@@ -117,7 +117,7 @@ def keep_out_of_bullets(bullets_by_role: dict, signoffs: list, own_material: str
     for s in approved(signoffs):
         if s.get("kind") == "detail" or (s.get("line") and not _employer(s)):
             continue
-        for name in _names(s):
+        for name in {n.lower(): n for n in reversed(_names(s))}.values():  # the skill's own spelling wins
             if not _has(name, own_material):
                 places.setdefault(name, set()).add(_employer(s))
     out = {}
@@ -129,7 +129,7 @@ def keep_out_of_bullets(bullets_by_role: dict, signoffs: list, own_material: str
                     continue
                 shorter = _lift_out(name, bullet)
                 if shorter is None:
-                    warn(f"a bullet under {role} says you used {name} there, which you never confirmed: {bullet[:80]}...")
+                    warn(f"check that {name} is true for {role}. You said yes to it, but not at that job: {bullet[:80]}...")
                 bullet = shorter or bullet
             out[role].append(bullet)
     return out

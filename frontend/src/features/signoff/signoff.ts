@@ -31,7 +31,12 @@ export function toDecisions(asks: SignOffAsk[], answers: Answers): Decision[] {
       const line = answer.line.trim();
       return line ? [{ skill: a.skill, term: a.term, kind: "detail" as const, status: "yes" as const, line, employer: a.employer }] : [];
     }
-    const line = answer.status === "yes" ? answer.line.trim() : "";
+    let line = answer.status === "yes" ? answer.line.trim() : "";
+    if (!a.line && line) {
+      // What they used it for only counts at the job they named, and reads "Looker: weekly sales dashboards".
+      if (!answer.employer || answer.employer === "general") line = "";
+      else if (!line.toLowerCase().includes(a.skill.toLowerCase())) line = `${a.skill}: ${line}`;
+    }
     // Clearing the wording means "list the skill only", so it isn't tied to that job either.
     const employer = answer.employer ?? (line ? a.employer : "general");
     return [{ skill: a.skill, term: a.term, kind: a.kind, status: answer.status, line, employer }];
