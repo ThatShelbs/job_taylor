@@ -20,6 +20,7 @@ ruff check backend scripts examples
 cd frontend && npm install && npm run check
 ```
 
+- `python scripts/check.py` runs all of it at once, in about a minute. Add `--build` after a frontend change to rebuild `frontend/dist`.
 - `npm run check` runs TypeScript, ESLint, and Vitest.
 - `npm run gen:api` regenerates `src/lib/api/schema.d.ts` from the server's Pydantic
   models, so frontend and backend types can't drift.

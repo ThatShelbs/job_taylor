@@ -1,33 +1,47 @@
+/** First-run setup: add your resume, confirm what was read, done. Everything else has a sensible
+ * start and its own page later, including the fact bank, which is drafted in the background. */
 import { AnimatePresence, motion } from "framer-motion";
-import { BookCheck, Check, FileText, Plus, Sparkles, UserRound } from "lucide-react";
-import { useState } from "react";
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Logo } from "@/components/layout/Logo";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Button } from "@/components/ui/button";
-import { DoneStep } from "./components/DoneStep";
-import { FactsStep } from "./components/FactsStep";
-import { ProfileStep } from "./components/ProfileStep";
-import { ResumeStep } from "./components/ResumeStep";
-import { WelcomeStep } from "./components/WelcomeStep";
-import { type Prefill } from "@/features/resume/components/ResumeFlow";
+import { api } from "@/lib/api/client";
 import { useSystem } from "@/lib/api/queries";
+import type { UploadResult } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { ConfirmStep } from "./components/ConfirmStep";
+import { DoneStep } from "./components/DoneStep";
+import { ResumeStep } from "./components/ResumeStep";
 
-const STEPS = [
-  { key: "welcome", label: "Welcome", icon: Sparkles },
-  { key: "resume", label: "Base resume", icon: FileText },
-  { key: "profile", label: "Profile", icon: UserRound },
-  { key: "facts", label: "Fact bank", icon: BookCheck },
-  { key: "done", label: "First project", icon: Plus },
-] as const;
+const STEPS = ["Add your resume", "Confirm it", "Done"];
 
 export default function OnboardingPage() {
-  const [step, setStep] = useState(0);
-  const [prefill, setPrefill] = useState<Prefill | null>(null);
   const { data: system } = useSystem();
-  const go = (i: number) => setStep(Math.max(0, Math.min(STEPS.length - 1, i)));
+  const [chosen, setStep] = useState<number | null>(null);
+  const [upload, setUpload] = useState<UploadResult | null>(null);
+  // Someone whose resume is already in only has their details left to confirm.
+  const step = chosen ?? (system?.inputs.resume && !system.inputs.profile ? 1 : 0);
+  const ready = !!system && !system.onboarding_needed;
+
+  // Only a setup that starts unfinished here drafts facts: someone already set up who looks in again gets no surprise.
+  const firstRun = useRef(false);
+  if (system?.onboarding_needed) firstRun.current = true;
+  const finished = step === 2 && ready;
+  useEffect(() => {
+    if (!finished || !firstRun.current) return;
+    firstRun.current = false;
+    api.post("/api/facts/first-draft").catch(() => undefined); // resumes work without it
+  }, [finished]);
+
+  const goTo = (i: number) => {
+    setUpload(null);
+    setStep(i);
+    window.scrollTo({ top: 0 });
+  };
+  const reachable = [true, !!upload || !!system?.inputs.resume, ready];
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -36,42 +50,39 @@ export default function OnboardingPage() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <Button asChild variant="ghost" size="sm">
-            <Link to={ROUTES.projects}>Exit setup</Link>
+            <Link to={ROUTES.projects}>{step === 2 ? "Close" : "Exit setup"}</Link>
           </Button>
         </div>
       </header>
-      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 pb-16 pt-4 sm:px-8 md:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Setup steps" className="min-w-0 md:sticky md:top-8 md:self-start">
-          <ol className="flex gap-2 overflow-x-auto md:grid md:gap-1">
-            {STEPS.map((s, i) => {
-              const done =
-                (s.key === "resume" && system?.inputs.resume) ||
-                (s.key === "profile" && system?.inputs.profile) ||
-                (s.key === "facts" && system?.inputs.fact_bank) ||
-                (s.key === "welcome" && step > 0);
-              return (
-                <li key={s.key}>
-                  <button
-                    type="button"
-                    onClick={() => go(i)}
+      <main className="mx-auto max-w-3xl px-5 pb-16 pt-4 sm:px-8">
+        <nav aria-label="Setup steps">
+          <ol className="mb-8 flex items-center gap-2 sm:gap-3">
+            {STEPS.map((label, i) => (
+              <li key={label} className={cn("flex items-center gap-2 sm:gap-3", i > 0 && "flex-1")}>
+                {i > 0 && <span aria-hidden className={cn("h-px flex-1", i <= step ? "bg-primary/50" : "bg-border")} />}
+                <button
+                  type="button"
+                  disabled={!reachable[i] || i === step}
+                  aria-current={i === step ? "step" : undefined}
+                  onClick={() => goTo(i)}
+                  className={cn("flex items-center gap-2 rounded-lg py-1 text-sm", i === step ? "font-medium" : "text-muted-foreground", i !== step && reachable[i] && "hover:text-foreground")}
+                >
+                  <span
                     className={cn(
-                      "flex w-full shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-secondary",
-                      step === i && "bg-card font-medium shadow-soft ring-1 ring-border",
+                      "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium",
+                      i < step || (i === step && step === 2)
+                        ? "border-success bg-success text-success-foreground"
+                        : i === step
+                          ? "border-primary text-primary"
+                          : "",
                     )}
                   >
-                    <span
-                      className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium",
-                        done ? "border-success bg-success text-success-foreground" : step === i ? "border-primary text-primary" : "text-muted-foreground",
-                      )}
-                    >
-                      {done ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
-                    </span>
-                    <span className="whitespace-nowrap">{s.label}</span>
-                  </button>
-                </li>
-              );
-            })}
+                    {i < step || (i === step && step === 2) ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
+                  </span>
+                  <span className={cn("whitespace-nowrap", i !== step && "max-sm:sr-only")}>{label}</span>
+                </button>
+              </li>
+            ))}
           </ol>
         </nav>
 
@@ -84,14 +95,20 @@ export default function OnboardingPage() {
             transition={{ duration: 0.2, ease: "easeOut" }}
             className="min-w-0"
           >
-            {step === 0 && <WelcomeStep onNext={() => go(1)} />}
-            {step === 1 && <ResumeStep onNext={(p) => (p && setPrefill(p), go(2))} onBack={() => go(0)} />}
-            {step === 2 && <ProfileStep prefill={prefill} onNext={() => go(3)} onBack={() => go(1)} />}
-            {step === 3 && <FactsStep onNext={() => go(4)} onBack={() => go(2)} />}
-            {step === 4 && <DoneStep />}
+            {step === 0 && (
+              <ResumeStep
+                onUploaded={(u) => {
+                  goTo(1);
+                  setUpload(u);
+                }}
+                onKeep={() => goTo(1)}
+              />
+            )}
+            {step === 1 && <ConfirmStep upload={upload} onBack={() => goTo(0)} onDone={() => goTo(2)} />}
+            {step === 2 && <DoneStep />}
           </motion.div>
         </AnimatePresence>
-      </div>
+      </main>
     </div>
   );
 }

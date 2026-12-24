@@ -5,6 +5,61 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 
 ## Cycles
 
+### 7. Setup is: add your resume, confirm it, done (2026-12-23)
+
+- **Seen:** five steps, one of them asking a newcomer about a "fact bank".
+- **Changed:** three steps and one save. The fact bank is drafted afterwards in the background, in its own
+  lane so it never delays a resume, and says nothing if it fails. It never touches an existing one.
+- **Truth:** nobody has to read that draft before it is used, so each drafted fact now needs its numbers
+  and close to its wording in one line of the profile or resume, or it is left out.
+- **Serious bug found on the way:** a Word resume that resembled the app's own layout but used Word's "List
+  Bullet" style lost every bullet and the contact details, and was reported as fine. The strict reader is
+  now trusted only when it accounts for every line of the file.
+- **Removed:** the Welcome, Profile and Facts steps.
+- **Proof:** walked from an empty folder in the browser, with a real draft (13 facts, about 10 seconds after
+  setup) and with one that fails.
+- **Not covered:** a computer where Claude is signed out for real. A failed draft is not tried again by itself.
+
+### 6. A home screen with one thing to do (2026-12-23)
+
+- **Seen:** an empty home had four zero statistics, filters over nothing and three New project buttons.
+  Cards said "Applied" twice, and their menu had two lists that could disagree.
+- **Changed:** an empty home offers setup or "Paste a posting", nothing else. Each card has one status and
+  a line with the next step. The menu has one list. Filters appear with the second project.
+- **Also:** pressing Enter on a card's menu opened the project; long titles widened the page on phones; a
+  failed load looked like having no projects.
+- **Removed:** the statistics tiles (the filters already show the counts), the template and outcome badges.
+
+### 5. Job search says what it is doing (2026-12-23)
+
+- **Seen:** Preferences scrolled sideways on a laptop, and all four tabs did on a phone. "Cancel sign-in"
+  showed with no sign-in going on. "Searching job boards" showed while only the resume was being read.
+- **Changed:** short depth names with the detail below, messages that follow the real stage, and stage
+  names that fit the work ("Cutting the pattern" is now only for tailoring). The button is always "Find jobs".
+- **Also:** switching tabs during the first setup gave an "already running" error and lost the progress, and
+  a finished resume draft replaced preferences someone was still typing. Both are fixed.
+- **Not covered:** checked with stand-in jobs, not a real search or a real job-board sign-in.
+
+### 4. A finished resume you can send, in one click (2026-12-23)
+
+- **Seen:** four equal buttons cut off the job title, and nothing said what to do after generating.
+  The sample resume ran to a second page only because the profile's project notes repeated the
+  Experience bullets. Soft skills the app had kept on purpose were then flagged as problems.
+- **Changed:** one Download button, which puts unsaved edits into the files first, and a bar that says
+  what to check ("Show me" goes to the line) and records "I applied". Nothing is said twice, and a last
+  page with only a few lines is pulled back when tighter spacing is enough.
+- **Truth:** one rule (`skill_evidence.py`) now decides whether a skill is backed, everywhere. An
+  independent review of the first version broke it, and the older one too: skills listed as *gaps* in
+  the search notes, or named only in an interview question, counted as proof. So did "No experience
+  with Python", and "known" matched "own". None of these count now.
+- **Also from that review:** a failed page pull-back kept the cramped version; an edit or design change
+  made while files were being written was lost or not noticed; a real project could be dropped.
+- **Removed:** the Re-render button.
+- **Proof:** the reviewer's counterexamples are tests (54 skill cases across trades, nursing, finance and
+  software). Two real generations: one page each, nothing repeated. "Show me" and the download checked in
+  the app at laptop and phone width.
+- **Not covered:** a skill backed only by a job title ("Certified welder" for Welding) is still left out.
+
 ### 3. One box for the posting: a link or its text (2026-12-23)
 
 - **Seen:** the New project page asked for the posting's full text and put link import in a side
@@ -61,9 +116,9 @@ Score = (impact x reach x confidence) / effort, each 1 to 5.
 
 | Score | What | Seen |
 |---|---|---|
-| 20 | Workspace header truncates the job title behind four equal buttons; no obvious next step after generating | Seen at 1280px |
-| 16 | Setup has five steps and asks about a "fact bank"; draft it automatically | Walked setup |
-| 15 | Preferences page scrolls sideways at laptop width; "Cancel sign-in" shows when idle | Seen at 1280px |
-| 12 | Job Search says "Searching job boards" while it is only reading the resume | Seen |
-| 9 | Stale copy: "All three" templates (there are nine), "the Refresh button" | Seen |
-| 6 | Project cards show "Applied" twice | Seen |
+| 9 | A skill backed only by a job title ("Certified welder" for Welding) is dropped | Found in review |
+| 8 | If drafting search preferences fails, Discover tries again (and uses Claude) on every visit | Found in review |
+| 6 | An unfinished job-board sign-in says "Something went wrong" | Found in review |
+| 6 | Loading the sample data waits for two PDFs, about 20 seconds on a busy computer | Measured |
+| 5 | Discover shows filters and sorting before there are any results | Seen |
+| 4 | Careers link boxes are too narrow on a phone | Seen at 390px |

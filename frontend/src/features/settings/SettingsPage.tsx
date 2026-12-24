@@ -174,7 +174,7 @@ export default function SettingsPage() {
         <Row title="PDF export" description="Uses Microsoft Word on Windows. Without it you still get .docx files.">
           <Status ok={!!system?.word} label={system?.word ? "Microsoft Word available" : "Word not found"} />
         </Row>
-        <Row title="Your data" description="Everything stays on this computer, in plain files you can open.">
+        <Row title="Your data" description="Saved on this computer, in plain files you can open. Claude is sent what it needs to write and search for you.">
           <p className="truncate font-mono text-xs text-muted-foreground">{system?.data_root}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => openFolder("projects")}>

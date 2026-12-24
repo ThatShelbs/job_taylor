@@ -183,3 +183,22 @@ def test_dates_written_as_a_sentence_are_pointed_out():
     s = ResumeStructure(jobs=[Job(company="Harbor Hotel", title="Manager", dates=d) for d in
                               ("Since the autumn of 2019", "Jan 2015 to date", "05/2017 - Present")])
     assert [f.path for f in verify(s, text).flags] == ["jobs.0.dates"]
+
+
+@pytest.mark.parametrize("bullet_style", ["List Bullet", "List Paragraph"])
+def test_a_file_that_only_resembles_our_own_layout_loses_nothing(tmp_path, bullet_style):
+    """The strict reader skips Word styles it doesn't know: every bullet went missing, and nothing was flagged."""
+    import docx
+
+    d = docx.Document()
+    for text, style in [
+        ("Dana Whitfield", "Normal"), ("Austin, TX | dana@example.com | 512-555-0142", "Normal"), ("EXPERIENCE", "Normal"),
+        ("Contoso Freight | Austin, TX\t2019 - Present", "Normal"), ("Operations Manager", "Normal"),
+        ("Cut late deliveries 22% across 14 routes.", bullet_style), ("Led a team of 12 dispatchers.", bullet_style),
+    ]:
+        d.add_paragraph(text, style=style)
+    path = tmp_path / "resume.docx"
+    d.save(path)
+    read = ingest(path)
+    assert [(j.company, j.title, len(j.bullets)) for j in read.jobs] == [("Contoso Freight", "Operations Manager", 2)]
+    assert any("dana@example.com" in line for line in read.contact_lines)

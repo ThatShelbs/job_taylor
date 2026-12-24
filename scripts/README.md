@@ -4,6 +4,7 @@ Run from the repo root (`python scripts/<name>.py`). None of them are imported b
 
 | Script | What it does | Who runs it |
 |---|---|---|
+| `check.py` | Everything CI runs, side by side, in about a minute. `--build` also rebuilds `frontend/dist`. | contributors, before a commit |
 | `check_no_personal_data.py` | Fails if a resume, `.env`, API key or project folder is (about to be) committed. `--install-hook` makes it a pre-commit hook. | CI, contributors |
 | `doctor.py` | Plain-English health check (Python, Claude, Word, ports). | `windows/Doctor.bat` |
 | `export_openapi.py` | Writes the server's OpenAPI schema for `npm run gen:api`. | `frontend` npm script |
