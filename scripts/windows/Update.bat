@@ -1,8 +1,10 @@
 @echo off
-rem Gets the newest version of Job Taylor. Your resumes and settings live in
+rem Gets the newest version of Job Taylor and of the Claude tool. Your resumes and settings live in
 rem a separate folder (see Settings, "Your data") and are never touched.
 setlocal
 cd /d "%~dp0..\.."
+set "PATH=%USERPROFILE%\.local\bin;%PATH%"
+call "scripts\windows\update_claude.bat" now
 if exist ".git" (
   where git >nul 2>nul
   if not errorlevel 1 (
