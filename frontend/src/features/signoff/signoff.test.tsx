@@ -11,10 +11,10 @@ const ask = (skill: string, match: SignOffAsk["match"], line = "", employer = "g
 const ASKS = [ask("Excel", "basic"), ask("Looker", "close"), ask("Attribution", "close", "Added attribution to the model.", "Northwind"), ask("Jira", "ask")];
 
 let latest: Answers = {};
-function Harness() {
-  const [answers, set] = useState(startingAnswers(ASKS));
+function Harness({ asks = ASKS }: { asks?: SignOffAsk[] }) {
+  const [answers, set] = useState(startingAnswers(asks));
   latest = answers;
-  return <SignOffList asks={ASKS} answers={answers} companies={["Northwind"]} onChange={set} />;
+  return <SignOffList asks={asks} answers={answers} companies={["Northwind"]} onChange={set} />;
 }
 const pick = (skill: string, label: string) => userEvent.click(within(screen.getByRole("group", { name: skill })).getByRole("button", { name: label }));
 
@@ -43,6 +43,17 @@ it("yes to all takes the close ones and leaves the open questions to be asked", 
   await userEvent.click(screen.getByRole("button", { name: "Yes to all" }));
   expect(approvedCount(latest)).toBe(3);
   expect(latest.Jira).toBeUndefined();
+});
+
+it("a long group shows the first few, and yes to all covers only those", async () => {
+  const many = (match: SignOffAsk["match"], line = "") => Array.from({ length: 9 }, (_, i) => ask(`${match} ${i}`, match, line));
+  render(<Harness asks={[...many("basic", "Did it."), ...many("close")]} />);
+  expect(screen.getByRole("group", { name: "basic 8" })).toBeInTheDocument(); // already a yes, so always in view
+  expect(screen.queryByRole("group", { name: "close 5" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Yes to all" }));
+  expect(approvedCount(latest)).toBe(9 + 5);
+  await userEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
+  expect(screen.getByRole("group", { name: "close 8" })).toBeInTheDocument();
 });
 
 it("cleared wording lists the skill without tying it to the job", async () => {

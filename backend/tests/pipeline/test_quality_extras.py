@@ -39,12 +39,12 @@ def test_skill_groups_follow_the_draft_alphabetized_and_reconcile_edits():
     skills = ["SQL", "Team Leadership", "python", "Git"]
     groups = build_skill_groups(skills, draft)
     assert groups == [
-        {"label": "Tools", "skills": ["python", "SQL"]},
-        {"label": "Leadership", "skills": ["Git", "Team Leadership"]},  # uncategorized Git joins the smallest group
+        {"label": "Tools", "skills": ["Git", "python", "SQL"]},  # the smaller group, but a tool isn't leadership
+        {"label": "Leadership", "skills": ["Team Leadership"]},
     ]
-    assert consistent_skill_groups(groups, [s for s in skills if s != "Git"] + ["Rust"]) == [
-        {"label": "Tools", "skills": ["python", "SQL"]},
-        {"label": "Leadership", "skills": ["Rust", "Team Leadership"]},
+    assert consistent_skill_groups(groups, [s for s in skills if s != "Git"] + ["Rust", "Stakeholder Management"]) == [
+        {"label": "Tools", "skills": ["python", "Rust", "SQL"]},
+        {"label": "Leadership", "skills": ["Stakeholder Management", "Team Leadership"]},
     ]
     assert build_skill_groups(skills, "no categories here") is None
 

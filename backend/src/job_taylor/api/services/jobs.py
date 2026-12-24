@@ -72,6 +72,7 @@ class Job:
         self.lines: list[str] = []
         self.deny: list[dict] = []
         self.error: str | None = None
+        self.stage_line = 0  # how many log lines there were when the current stage began
         self.hint: str | None = None
         self.returncode: int | None = None
         self.created = datetime.now().isoformat(timespec="seconds")
@@ -291,7 +292,9 @@ class JobManager:
             job.outcome = "succeeded"
         else:
             job.outcome = "failed"
-            job.error = _last_message(job.lines) or f"The pipeline exited with code {job.returncode}."
+            # Only what came after the last stage began: with nothing there, the run was killed
+            # or crashed, and an earlier progress line ("Wrote ...") is not the reason.
+            job.error = _last_message(job.lines[job.stage_line:]) or "The run stopped before it finished, without saying why. Try again."
             text = "\n".join(job.lines[-60:])
             job.hint = next((hint for rx, hint in HINTS if rx.search(text)), None)
 
@@ -299,6 +302,7 @@ class JobManager:
     def _consume(job: Job, line: str) -> None:
         if line.startswith("::stage "):
             job.stage = line[len("::stage "):].strip()
+            job.stage_line = len(job.lines)
             if job.stage not in job.stages_seen:
                 job.stages_seen.append(job.stage)
             return

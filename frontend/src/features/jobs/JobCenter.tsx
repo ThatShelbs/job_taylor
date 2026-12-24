@@ -92,7 +92,9 @@ export function JobCenter({ children }: { children: ReactNode }) {
       const view = pid && !location.pathname.includes(pid) ? { label: "Open", onClick: () => navigate(ROUTES.project(pid)) } : undefined;
       if (job.status === "succeeded") {
         entry?.opts.onSuccess?.(job);
-        toast.success(entry?.opts.successMessage ?? `${job.label}: done`, { action: view });
+        const said = entry?.opts.successMessage ?? `${job.label}: done`;
+        const message = typeof said === "function" ? said() : said;
+        if (message) toast.success(message, { action: view });
       } else if (job.status === "failed") {
         entry?.opts.onFailure?.(job);
         toast.error(job.deny?.length ? "Blocked by your never-claim list" : "Something went wrong", {

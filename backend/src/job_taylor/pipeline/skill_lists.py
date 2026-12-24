@@ -169,6 +169,17 @@ MAX_SKILL_GROUPS = 5
 MAX_GROUP_LABEL_WORDS = 8
 
 
+# Mirrored in frontend/src/features/workspace/skillGroups.ts.
+_PEOPLE_RE = re.compile(r"\b(?:lead|leading|leader\w*|people|teams?|stakeholder|communicat|collaborat|partner|influenc|mentor|coach)", re.IGNORECASE)
+
+
+def _group_for(skill: str, labels: list, size) -> int:
+    """Where a skill the draft didn't place goes: the smallest group of its own sort, so a tool
+    isn't filed under "Team Leadership"."""
+    same = [i for i, label in enumerate(labels) if bool(_PEOPLE_RE.search(label)) == bool(_PEOPLE_RE.search(skill))]
+    return min(same or range(len(labels)), key=size)
+
+
 def _sorted_group(items: list) -> list:
     return sorted(items, key=lambda s: s.lower())
 
@@ -176,7 +187,7 @@ def _sorted_group(items: list) -> list:
 def build_skill_groups(skills: list, draft: str) -> list | None:
     """Group the final skills under the headlines the draft used ("**Headline:** a, b"),
     at most MAX_SKILL_GROUPS of them, in the draft's order, with each group's skills in
-    alphabetical order. A skill the draft didn't categorize joins the smallest group; when
+    alphabetical order. A skill the draft didn't categorize joins the smallest group of its sort; when
     the draft used more headlines than allowed, the smallest are folded into the next
     smallest. None when the draft had no headlines or fewer than two groups result, in
     which case the docx renders a flat line."""
@@ -207,8 +218,8 @@ def build_skill_groups(skills: list, draft: str) -> list | None:
     if not groups:
         return None
     for skill in loose:
-        smallest = min(groups, key=lambda label: len(groups[label]))
-        groups[smallest].append(skill)
+        labels = list(groups)
+        groups[labels[_group_for(skill, labels, lambda i: len(groups[labels[i]]))]].append(skill)
     while len(groups) > MAX_SKILL_GROUPS:
         by_size = sorted(groups, key=lambda label: len(groups[label]))
         small, target = by_size[0], by_size[1]
@@ -220,7 +231,7 @@ def build_skill_groups(skills: list, draft: str) -> list | None:
 
 def consistent_skill_groups(groups, skills: list) -> list | None:
     """The groups reconciled with the current skills list, which an edit in the app can
-    change: removed skills drop out, newly added ones join the smallest group, and each
+    change: removed skills drop out, newly added ones join the smallest group of their sort, and each
     group stays alphabetical. None (a flat line) when there are no usable groups."""
     if not groups:
         return None
@@ -240,5 +251,5 @@ def consistent_skill_groups(groups, skills: list) -> list | None:
         return None
     for key, skill in wanted.items():
         if key not in kept:
-            min(rebuilt, key=lambda g: len(g["items"]))["items"].append(skill)
+            rebuilt[_group_for(skill, [g["label"] for g in rebuilt], lambda i: len(rebuilt[i]["items"]))]["items"].append(skill)
     return [{"label": g["label"], "skills": _sorted_group(g["items"])} for g in rebuilt]

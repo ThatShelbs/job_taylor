@@ -4,11 +4,12 @@ export interface SkillGroup {
 }
 
 const key = (s: string) => s.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase();
+const PEOPLE = /\b(?:lead|leading|leader\w*|people|teams?|stakeholder|communicat|collaborat|partner|influenc|mentor|coach)/i;
 const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" });
 
 /** Mirrors consistent_skill_groups() in pipeline/skill_lists.py: groups reconciled with the
- * current skills list (removed skills drop out, new ones join the smallest group), each
- * alphabetical. Null means render one flat line. */
+ * current skills list (removed skills drop out, new ones join the smallest group of their
+ * sort, so a tool isn't filed under "Team Leadership"), each alphabetical. Null means render one flat line. */
 export function reconcileSkillGroups(groups: SkillGroup[] | null | undefined, skills: string[]): SkillGroup[] | null {
   if (!groups?.length) return null;
   const wanted = new Map(skills.map((s) => [key(s), s] as const));
@@ -28,7 +29,8 @@ export function reconcileSkillGroups(groups: SkillGroup[] | null | undefined, sk
   if (rebuilt.length < 2) return null;
   for (const [k, s] of wanted) {
     if (kept.has(k)) continue;
-    const smallest = rebuilt.reduce((a, b) => (b.skills.length < a.skills.length ? b : a));
+    const same = rebuilt.filter((g) => PEOPLE.test(g.label) === PEOPLE.test(s));
+    const smallest = (same.length ? same : rebuilt).reduce((a, b) => (b.skills.length < a.skills.length ? b : a));
     smallest.skills.push(s);
   }
   return rebuilt.map((g) => ({ label: g.label, skills: [...g.skills].sort(byName) }));

@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -11,6 +12,9 @@ const GROUPS = [
   { match: "close", title: "Close to what you've done", hint: "Say yes to anything you could talk about in an interview. If you name the job you used it in, it counts for more." },
   { match: "ask", title: "Not in your material", hint: "Common for people with your titles. Have you done it?" },
 ] as const;
+
+/** Cards shown per group before "Show more". They arrive with what the posting wants most first. */
+const SHOWN = 5;
 
 /** Grey-area skills to say yes or no to. The wording is the candidate's to change. */
 export function SignOffList({
@@ -25,6 +29,7 @@ export function SignOffList({
   companies: string[];
   onChange: (a: Answers) => void;
 }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
   const set = (ask: SignOffAsk, status: "yes" | "no") => {
     const next = { ...answers };
     if (next[ask.skill]?.status === status) delete next[ask.skill];
@@ -58,8 +63,11 @@ export function SignOffList({
         const items = asks.filter((a) => a.match === g.match);
         if (!items.length) return null;
         const chips = items.filter((a) => a.match === "basic" && !a.line);
-        const cards = items.filter((a) => !chips.includes(a));
-        const undecided = items.filter((a) => !answers[a.skill]);
+        const all = items.filter((a) => !chips.includes(a));
+        // Everyday ones start as yes, so they are never tucked away; one or two left over aren't worth a button.
+        const cards = g.match === "basic" || expanded.includes(g.match) || all.length <= SHOWN + 2 ? all : all.slice(0, SHOWN);
+        const hidden = all.length - cards.length;
+        const undecided = cards.filter((a) => !answers[a.skill]); // "Yes to all" only answers what is on screen
         return (
           <section key={g.match} aria-label={g.title}>
             <div className="flex items-start justify-between gap-3">
@@ -141,6 +149,11 @@ export function SignOffList({
                 );
               })}
             </ul>
+            {hidden > 0 && (
+              <Button size="sm" variant="ghost" className="mt-2" onClick={() => setExpanded([...expanded, g.match])}>
+                Show {hidden} more
+              </Button>
+            )}
           </section>
         );
       })}

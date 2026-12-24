@@ -42,6 +42,13 @@ export function InterviewSheet({
   const saveSignOffs = useSaveSignOffs();
   const [startError, setStartError] = useState<string | null>(null);
   const started = useRef(false);
+  const showing = useRef(open);
+  useEffect(() => {
+    showing.current = open;
+    return () => {
+      showing.current = false;
+    };
+  }, [open]);
   const stream = useJobState(jobId);
 
   // Prepare fresh questions each time the sheet opens, since the posting may have changed.
@@ -60,7 +67,7 @@ export function InterviewSheet({
       .post<JobSummary>(`/api/projects/${projectId}/interview/questions`)
       .then((job) => {
         setJobId(job.id);
-        track(job, { open: false, successMessage: "Your questions are ready" });
+        track(job, { open: false, successMessage: () => (showing.current ? null : "Your questions are ready") });
       })
       .catch((e: Error) => setStartError(e.message));
   }, [open, projectId, track]);

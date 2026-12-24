@@ -65,6 +65,18 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 - **Proof:** real runs for the analyst, the nurse and the administrator after the fixes. `test_signoffs.py`,
   `test_skill_evidence.py`, `test_headline.py`, `test_guards.py`.
 
+### 12. Fewer questions at once, and small things done with care (2026-12-23)
+
+- **Seen, driving the whole flow in the app:** 24 open questions in one panel. A run that was killed showed a file
+  path as its error. A skill added with one tap (Terraform) was filed under "Leading Analytics Teams" on the
+  resume. "Your questions are ready" covered the open check-in.
+- **Changed:** each group shows the five the posting wants most, the rest behind "Show more". Everyday items start as
+  yes, so they are never hidden, and "Yes to all" only answers what is on screen. A run that dies without a
+  reason says so. An added skill joins a group of its own sort, in the document and the preview.
+- **Proof:** full flow in the browser with real Claude and the sample person: after a dozen taps the resume backed 19 of
+  33 requirements, up from 11 of 34 (the posting is read afresh each run), still one page with nothing flagged.
+  Tests for each change.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

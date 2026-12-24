@@ -30,8 +30,8 @@ function Starter({ opts }: { opts: TrackOptions }) {
   return null;
 }
 
-async function finishAs(status: JobSummary["status"]) {
-  const opts = { onSuccess: vi.fn(), onFailure: vi.fn() };
+async function finishAs(status: JobSummary["status"], extra: TrackOptions = {}) {
+  const opts = { onSuccess: vi.fn(), onFailure: vi.fn(), ...extra };
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -58,6 +58,11 @@ it("tells the starter once that a cancelled job produced nothing, without an err
   expect(onFailure).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelled" }));
   expect(onSuccess).not.toHaveBeenCalled();
   expect(toast.error).not.toHaveBeenCalled();
+});
+
+it("says nothing when the result is already on screen", async () => {
+  await finishAs("succeeded", { successMessage: () => null });
+  expect(toast.success).not.toHaveBeenCalled();
 });
 
 it("still announces a real failure", async () => {
