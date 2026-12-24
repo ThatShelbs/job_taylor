@@ -36,7 +36,7 @@ def _number_issues(text: str, allowed_digits: set, against: str) -> list[dict]:
 
 def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list) -> dict:
     source_digits = {_digits(n) for n in NUMBER_RE.findall(source_text)} if source_text else None
-    evidence = source_text + "\n" + fact_evidence(fact_bank)
+    evidence = "\n".join([source_text, fact_evidence(fact_bank), *(result.get("proven_skills") or [])])
     companies = [job.get("company", "") for job in result.get("experience", [])]
 
     def common(text: str) -> list[dict]:

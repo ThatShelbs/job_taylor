@@ -31,8 +31,16 @@ def yes(skill, line="", employer="general", term=None):
 
 @pytest.mark.parametrize("term", ["PMP certification", "Master's degree", "8+ years in analytics", "Active security clearance", "CPA", "RN license"])
 def test_what_a_background_check_settles_is_never_a_one_tap_claim(term):
-    assert pm.open_requirements([req(term)], []) == []
-    assert check({"match": "close", "skill": term}) is None
+    for guess in ("basic", "close", "ask"):
+        assert pm.check_proposal({"match": guess, "skill": term}, req(term), BANK, SOURCE, COMPANIES, []) is None
+    unproven = {"match": "shown", "skill": term, "quote": "holds the one you want"}
+    assert pm.check_proposal(unproven, req(term), BANK, SOURCE, COMPANIES, []) is None
+
+
+def test_a_license_they_state_counts_for_the_one_the_posting_asks_for():
+    source = SOURCE + "\nRegistered Nurse (RN), State of Ohio"
+    said = {"match": "shown", "skill": "RN License", "quote": "Registered Nurse (RN), State of Ohio"}
+    assert pm.check_proposal(said, req("Active RN license"), BANK, source, COMPANIES, [])["match"] == "shown"
 
 
 def test_a_proposed_line_never_brings_a_new_figure_or_another_employer():

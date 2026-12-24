@@ -45,6 +45,7 @@ from .result import RESULT_SCHEMA, report_deny_violations
 from .roles import drop_other_role_work, employer_of, fact_roles, role_labels, unique_companies
 from .runtime import stage, warn
 from .signoffs import declined_names, keep_out_of_bullets, signoff_block
+from .skill_evidence import proven_by_quote
 from .skill_lists import build_skill_groups, merge_and_sort_skills
 from .tailoring import tailor_content
 from .voice_pass import apply_voice_pass
@@ -207,7 +208,6 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
                 c: [rewrites.get((c, b), b) for b in bs] for c, bs in bullets_by_company.items()
             }
             citations = {(c, rewrites.get((c, b), b)): ids for (c, b), ids in citations.items()}
-    headline = checked_headline(_tidy(tailored.get("headline") or ""), [j["title"] for j in jobs], ctx["source_text"])
     warn_analogy_phrasing(bullets_by_company)
     warn_ai_tells(summary, bullets_by_company)
     warn_bullet_quality(summary, bullets_by_company)
@@ -215,8 +215,13 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     profile_skills = ctx["profile_skills"]
     forgotten = missing_skill_names(requirements, _draft_output_text(tailored))
     skills = [normalize_text(s) for s in merge_and_sort_skills(tailored["skills"] + forgotten, profile_skills, job_text)]
-    shown = "\n".join(r["skill"] for r in requirements if r["status"] == "covered" and r.get("skill"))
-    evidence = "\n".join([fact_evidence(fact_bank), _own_words(args), shown])
+    facts_and_answers = "\n".join([fact_evidence(fact_bank), _own_words(args)])
+    proven = [r["skill"] for r in requirements if r["status"] == "covered" and r.get("skill")]
+    proven += proven_by_quote(tailored.get("skill_proof") or {}, ctx["source_text"] + "\n" + facts_and_answers)
+    evidence = "\n".join([facts_and_answers, *proven])
+    headline = checked_headline(
+        _tidy(tailored.get("headline") or ""), [j["title"] for j in jobs], ctx["source_text"] + "\n" + facts_and_answers, proven
+    )
     # A skill the draft reached for and nothing backs is a question for the candidate, not a silent cut.
     proposals += unbacked_as_asks(skills, ctx["source_text"] + "\n" + evidence, proposals, deny_patterns)
     skills = drop_unverified_skills(skills, ctx["source_text"], evidence)
@@ -313,6 +318,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         "extra_sections": extra_sections,
         "requirements": requirement_audit,
         "signoffs": asks(proposals, signoffs),
+        "proven_skills": sorted(set(proven) & set(skills)),
         "cover_letter": [{"text": t, "ids": ids} for t, ids in cover_letter] if cover_letter else None,
         "coverage": {"covered": covered, "missing": missing},
         "page_count": None,

@@ -31,11 +31,11 @@ _TIERS = {"must": 0, "tool": 1, "competency": 2, "nice": 3}
 
 
 def open_requirements(requirements: list, signoffs: list) -> list:
-    """The ones worth matching: not already backed, not declined, and not a credential."""
+    """The ones worth matching: not already backed and not declined."""
     no = declined_names(signoffs)
     return [
         r for r in requirements
-        if r["status"] != "covered" and not CHECKABLE_RE.search(r["term"]) and r["term"].lower() not in no
+        if r["status"] != "covered" and r["term"].lower() not in no
     ]
 
 
@@ -56,7 +56,8 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
     "shown" only with proof. None when there is nothing to propose."""
     match = str(item.get("match") or "").lower()
     skill = _clean(item.get("skill"), 60) or req["term"]
-    if match not in ("shown", "basic", "close", "ask") or CHECKABLE_RE.search(skill):
+    checkable = CHECKABLE_RE.search(skill) or CHECKABLE_RE.search(req["term"])
+    if match not in ("shown", "basic", "close", "ask") or (checkable and match != "shown"):
         return None
     ids = [i for i in map(str, item.get("ids") or []) if i in bank and bank[i]["employer"] != "unassigned"][:4]
     employer = item.get("employer") if item.get("employer") in companies else "general"
@@ -72,6 +73,8 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
         quote = _squash(str(item.get("quote") or ""))
         proven = bool(ids) or (len(quote) >= 6 and quote in _squash(source_text))
         if not proven or (req.get("tool") and not skill_supported(skill, source_text)):
+            if checkable:
+                return None  # a licence is on the page or it isn't
             match = "close"
     if not line:
         employer = "general"  # knowing a tool says nothing about where it was used
@@ -146,7 +149,7 @@ def unbacked_as_asks(skills: list, evidence: str, proposals: list, deny: list) -
     return [
         {
             "term": s, "skill": s, "kind": "soft" if is_soft_skill(s) else "hard", "tier": "nice", "match": "ask", "ids": [],
-            "because": "It suits this job, but nothing in your material names it. Is it yours?", "employer": "general", "line": "",
+            "because": "It suits this job, but nothing in your material says it. Is it yours?", "employer": "general", "line": "",
         }
         for s in skills
         if s.lower() not in known and not skill_supported(re.sub(r"\s*\([^)]*\)", "", s), evidence)

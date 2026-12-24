@@ -256,7 +256,7 @@ def missing_skill_names(requirements: list, output_text: str) -> list:
     Only checkable skills: a theme like "team building" is told in the bullets, not listed thrice."""
     left_out = set(missing_supported_terms(requirements, output_text))
     return [
-        r.get("skill") or r["term"]
+        r.get("skill") or " ".join(w if len(w) < 4 or not w.islower() else w.capitalize() for w in r["term"].split())
         for r in requirements
         if r["term"] in left_out and r["kind"] == "hard" and len(r["term"].split()) <= 4
         and not re.search(r"\b(?:experience|background|degree)\b", r["term"], re.I)

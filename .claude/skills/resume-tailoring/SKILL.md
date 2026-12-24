@@ -107,7 +107,8 @@ second-guess them, hedge them ("exposure to", "familiar with") or leave them out
   Never write a bullet or a clause about merely using it.
 - An item without an employer goes in the skills list, and in the summary when the posting ranks
   it high. Never attach it to an employer's bullet: nobody said it happened there. They confirmed
-  knowing it, no more, so the summary names it among what they work with ("skilled in X and Y").
+  knowing it, no more, so the summary names it among what they work with ("skilled in X and Y"),
+  two or three at most and never an everyday one (Excel, Zoom, Microsoft Office).
   Never "owns", "led", "built" or "launched" for one of these.
 - A DETAILS block holds figures and results the candidate just gave. They are the most persuasive
   thing on the page: put each one that suits this posting inside the bullet about that work, cite its
@@ -157,6 +158,10 @@ write for the person who owns outcomes, not the person who executes tasks:
 - Say what the work was for, in this posting's terms. The same churn model is "retention" to a
   product team, "customer lifetime value" to a marketing team, "risk" to a bank. Choose the angle
   this employer hires for, whenever the real work served that purpose.
+- The purpose has to be specific or it isn't there. Endings any applicant could add ("helping the
+  team use it consistently", "listening first and explaining clearly", "so patients feel supported",
+  "ensuring accuracy") are padding, and they claim results nobody gave you. End the bullet at the
+  last real fact.
 - Bring out the ordinary duties of a title the candidate held that this posting asks for and the
   old resume never spelled out (setting priorities, coaching, presenting results, planning the
   team's work). Fold them into a bullet about real work at that employer.
@@ -206,6 +211,12 @@ above for this run.
   first.
 - A term the posting ranks high should be shown at work in a bullet, not only listed.
 - Leave awards to their own section, never a bullet.
+- The current role is in the present tense for work that goes on ("Lead", "Teach") and the past for
+  finished results. Earlier roles are in the past tense.
+- The summary is written like the bullets, without a subject: "Leads a team of 7", "Resolves billing
+  questions".
+- A channel, tool, audience, place or method is a fact like any other. When the posting says "email,
+  chat and phone" and the candidate's material says calls, the resume says calls.
 - Vary how bullets open and how long they are. Do not start two bullets in a role with the
   same verb, and avoid reusing the same verb across roles when a plain alternative exists.
 
@@ -235,7 +246,7 @@ It is the first thing a recruiter reads and the line screening software compares
   level in that field ("Director, Product Analytics" for someone who directed analytics serving
   products). Otherwise use the nearest title they have held, in standard wording. Never a level
   they have not held.
-- The specialties are the posting's terms for work the candidate has really done or signed off on.
+- The specialties are terms a reader then finds at work in the bullets, not only in the skills list.
 - No adjectives, years, numbers or company names.
 
 ## Summary

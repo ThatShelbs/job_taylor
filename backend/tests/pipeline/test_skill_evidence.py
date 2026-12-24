@@ -5,7 +5,7 @@ import argparse
 import pytest
 
 from job_taylor.pipeline.generate import _own_words
-from job_taylor.pipeline.skill_evidence import skill_supported, supported_form
+from job_taylor.pipeline.skill_evidence import proven_by_quote, skill_supported, supported_form
 
 
 @pytest.mark.parametrize("skill, evidence", [
@@ -67,3 +67,19 @@ def test_questions_and_listed_gaps_are_never_evidence(tmp_path):
     said = _own_words(argparse.Namespace(extra_context=notes, posting_insights=insights))
     assert "Docker" in said and "Helm" in said
     assert "Kubernetes" not in said and "Terraform" not in said
+
+
+def test_a_short_form_in_the_material_backs_the_long_one():
+    assert skill_supported("Basic Life Support (BLS)", "Certifications: RN, BLS")
+    assert not skill_supported("Basic Life Support (BLS)", "Taught life skills.")
+
+
+def test_their_own_words_prove_a_skill_they_never_named():
+    said = "- Handle patient billing questions and resolve complaints.\nRegistered Nurse, Medical-Surgical\nNo experience with Python"
+    proof = {
+        "Complaint Resolution": "resolve complaints", "Medical-Surgical Nursing": "Registered Nurse, Medical-Surgical",
+        "Phone Support": "answered 60 calls",  # not in the material
+        "Zendesk": "resolve complaints",  # theirs, but not about the skill
+        "Python": "experience with Python",  # they said they don't have it
+    }
+    assert proven_by_quote(proof, said) == ["Complaint Resolution", "Medical-Surgical Nursing"]

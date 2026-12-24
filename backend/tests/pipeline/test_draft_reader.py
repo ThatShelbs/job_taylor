@@ -5,7 +5,7 @@ import json
 import pytest
 
 from job_taylor.pipeline import tailoring
-from job_taylor.pipeline.draft_reader import read_draft
+from job_taylor.pipeline.draft_reader import read_draft, split_proof
 from job_taylor.pipeline.tailoring import _try_parse_format_json
 
 DIRECTOR, ANALYST = "Northwind Traders (Director, Analytics)", "Northwind Traders (Senior Analyst)"
@@ -107,3 +107,10 @@ def test_a_messy_draft_falls_back_to_a_cheap_transcription(calls):
 def test_transcribed_role_names_match_loosely():
     raw = json.dumps({"summary": "S.", "bullets_by_company": {"Northwind Traders - Director, Analytics": ["Led."]}})
     assert _try_parse_format_json(raw, LABELS)["bullets_by_company"][DIRECTOR] == ["Led."]
+
+
+def test_skill_proof_is_taken_out_of_the_draft():
+    draft, proof = split_proof(DRAFT + '\n## Skill proof\n- Complaint Resolution: "resolve complaints"\n- **Triage**: “sorted cases”\n')
+    assert "proof" not in draft.lower() and read_draft(draft, LABELS)["bullets_by_company"] == EXPECTED
+    assert proof == {"Complaint Resolution": "resolve complaints", "Triage": "sorted cases"}
+    assert split_proof(DRAFT) == (DRAFT, {})

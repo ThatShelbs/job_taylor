@@ -8,6 +8,8 @@ import re
 from .skill_lists import SKILLS_SECTION_HEADING_RE
 
 _SUMMARY_RE = re.compile(r"^(professional |executive |career )?(summary|profile)$", re.IGNORECASE)
+_PROOF_HEADING_RE = re.compile(r"^#*\s*\**skill proof\**:?\s*$", re.IGNORECASE | re.MULTILINE)
+_PROOF_RE = re.compile(r"^\s*[-*•]\s*\**([^:\"“]+?)\**\s*:\**\s*[\"“](.+?)[\"”]", re.MULTILINE)
 _HEADLINE_RE = re.compile(r"^(resume |professional )?headline$", re.IGNORECASE)
 _EXPERIENCE_RE = re.compile(r"^(professional |work |relevant )?experience$", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^(#{1,6}\s+\S.*|\*\*[^*]+\*\*:?)$")
@@ -36,6 +38,14 @@ def _match_role(heading: str, labels: list) -> str | None:
         if lowered.startswith(label.lower()) and re.match(r"\s*(\||,|:|-|–|—|\(|\t)", heading[len(label):])
     ]
     return max(starts, key=len) if starts else None
+
+
+def split_proof(draft: str) -> tuple:
+    """(the resume part, {skill: the words quoted for it})."""
+    found = _PROOF_HEADING_RE.search(draft)
+    if not found:
+        return draft, {}
+    return draft[: found.start()].rstrip(), dict(_PROOF_RE.findall(draft[found.end():]))
 
 
 def read_draft(draft: str, labels: list) -> dict | None:

@@ -123,7 +123,30 @@ def drop_unverified_skills(skills: list, source_text: str, extra_evidence: str =
             if backed not in kept:
                 kept.append(backed)
         else:
-            warn(f"kept '{skill}' off the skills list until you say it's yours: nothing in your material names it.")
+            warn(f"kept '{skill}' off the skills list until you say it's yours: nothing in your material says it.")
+    return kept
+
+
+_SELF_TALK_RE = re.compile(
+    r"\bcorrection:|\b(?:final|revised|corrected|rewritten|updated) (?:summary|version|bullet|headline|draft|line)(?=:| (?:below|follows|is)\b)|\bscratch that\b|"
+    r"\blet me (?:re|fix|correct|try)|\b(?:not|no) [\"']?\w+[\"']? allowed\b|\bper the (?:rules|instructions)\b|\bas instructed\b|"
+    r"\b(?:word|sentence) count\b|^here(?:'s| is) the\b",
+    re.IGNORECASE,
+)
+
+
+def drop_self_talk(text: str) -> str:
+    """A draft that corrects itself in mid-line ("Correction: ... Final summary below. ...") keeps
+    only the finished try: what follows the last note to itself, or what came before the first."""
+    sentences = re.split(r"(?<=[.!?:])\s+", text.strip())
+    notes = [i for i, s in enumerate(sentences) if _SELF_TALK_RE.search(s)]
+    if not notes:
+        return text
+    after, before = " ".join(sentences[notes[-1] + 1 :]), " ".join(sentences[: notes[0]])
+    kept = after if len(after.split()) >= 5 else before
+    if not kept:
+        return text
+    warn(f"removed a drafting note from the text, please read it once: {kept[:80]}...")
     return kept
 
 

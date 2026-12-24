@@ -64,12 +64,19 @@ Two ways a good match turns into a bad line:
 - **Bolting it on.** "Applying causal inference to 40 A/B tests" adds a keyword to work that already
   is that. If the term adds nothing a reader would learn from, leave `line` "" and let it be a skill.
 
+**Licenses, certifications, degrees and years** are only ever **shown** (quote the line that states
+the one asked for; an RN shows "active RN license") or **none**.
+
 ## Never worth a line of the list
 
 Answer **none** for what every applicant could claim and no recruiter searches for: written or
 verbal communication, teamwork, meeting deadlines, attention to detail, setting priorities, email,
 Word. Listing them makes the real skills look like padding. Excel and PowerPoint are fine to propose
 when the posting names them.
+
+When the posting names only a category ("our care management platform", "a CRM"), the skill is the
+product they use for it if their material names one (**shown**, "Epic"), or the plain category with
+"software" ("CRM Software") if not. Never the posting's own phrase for its in-house tool.
 
 `skill` is always a name people really list: "OKR Planning", "Product Strategy", "Team Leadership".
 Not "Analytics Function Ownership" or "Influencing Executives", which are lines from a job
@@ -96,7 +103,7 @@ Never ask for something the material already states, and never ask two things ab
 
 Degrees, certifications, licenses, security clearances, work authorization, years of experience,
 employers, job titles, dates, or figures. A background check settles those, not a judgment call.
-Answer **none** for them.
+Answer **none** unless their material states the one asked for.
 
 ## Output
 

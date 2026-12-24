@@ -36,6 +36,20 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
   estimated chance of a call went from 35 to 45 up to 55 to 72. That is a model's opinion, not real
   callbacks. `test_headline.py`, `test_signoffs.py`.
 
+### 10. It works for people who aren't analysts (2026-12-23)
+
+- **Seen:** tried on a nurse moving into care coordination and an office administrator moving into
+  customer success. The skill check threw out "Complaint Resolution" next to a bullet saying "resolve
+  complaints", and asked a nurse whether BLS was theirs with BLS in their certifications. One draft left its
+  own note in the summary ("Correction: no "I" allowed. Final summary below.").
+- **Changed:** the draft quotes the candidate's own words for any skill they never named, and Python
+  checks the quote. Only what has no line becomes a question. A license they state answers the one the
+  posting asks for. Drafting notes are cut before they reach the resume. Bullets end at the last real
+  fact instead of "helping the team use it consistently".
+- **Proof:** skills asked about without need fell from 7 to 1 for each. Blind comparison with the version
+  before today's work: the new one won all four, 22 to 30 before and 38 to 50 after. The answers to the
+  detail questions were made up for the test.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

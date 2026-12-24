@@ -8,8 +8,9 @@ import sys
 
 from job_taylor.claude_cli import find_claude_cli, invoke_claude, strip_code_fence
 
-from .draft_reader import read_draft, role_key
+from .draft_reader import read_draft, role_key, split_proof
 from .factbank import format_fact_bank
+from .guards import drop_self_talk
 from .prompts import CITATION_CONTRACT, FORMAT_SYSTEM_PROMPT, PIPELINE_OUTPUT_CONTRACT, load_tailoring_rules
 from .roles import fact_roles, role_labels
 from .runtime import stage
@@ -117,6 +118,7 @@ PROHIBITED CLAIMS (tier T4; case-insensitive regular expressions, and any match 
     print("  Drafting tailored content...")
     draft = invoke_claude(claude_bin, draft_system_prompt, user_message, model, effort)
 
+    draft, proof = split_proof(draft)
     stage("structuring")
     parsed = read_draft(draft, companies)
     if parsed:
@@ -130,5 +132,8 @@ PROHIBITED CLAIMS (tier T4; case-insensitive regular expressions, and any match 
     if draft_skills:
         parsed["skills"] = draft_skills
 
-    parsed["draft"] = draft
+    parsed["summary"] = drop_self_talk(parsed["summary"])
+    parsed["headline"] = drop_self_talk(parsed.get("headline") or "")
+    parsed["bullets_by_company"] = {c: [drop_self_talk(b) for b in bs] for c, bs in parsed["bullets_by_company"].items()}
+    parsed["draft"], parsed["skill_proof"] = draft, proof
     return parsed

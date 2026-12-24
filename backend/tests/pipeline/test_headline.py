@@ -25,6 +25,12 @@ def test_a_level_credential_or_number_they_never_had_leaves_it_off(line):
     assert checked_headline(line, TITLES, SOURCE) == ""
 
 
+def test_specialties_nothing_backs_are_taken_out():
+    line = "Analytics Director | Forecasting, Pricing & Churn Modeling"
+    assert checked_headline(line, TITLES, SOURCE + " Built a churn model.", ["Forecasting"]) == "Analytics Director | Forecasting & Churn Modeling"
+    assert checked_headline("Analytics Director | Pricing", TITLES, SOURCE, []) == "Analytics Director"
+
+
 def test_it_sits_between_the_name_and_the_contact_line(tmp_path):
     for headline, expected in (("Analytics Director | Forecasting", True), ("", False)):
         build_docx(result_to_docx_data({**demo_data.DEMO_RESULT, "headline": headline}), tmp_path / "r.docx", "classic")

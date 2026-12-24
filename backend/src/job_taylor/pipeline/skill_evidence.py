@@ -138,11 +138,28 @@ def _backed(name: str, evidence: str) -> bool:
     )
 
 
+def _roots(text: str) -> set:
+    words = re.findall(r"[a-z0-9+#]+", text.lower())
+    return {w[:5] for w in words if len(w) > 2 and w not in _FILLER | _WINDOW_ENDS | {"skills", "management", "experience"}}
+
+
+def proven_by_quote(proof: dict, material: str) -> list:
+    """Skills the draft backed with the candidate's own words. The quote has to be theirs to the
+    letter and be about the skill, so a near-twin tool can't be proven with the one they used."""
+    said = " ".join(re.findall(r"[a-z0-9+#]+", _NEGATED_RE.sub(" ", material).lower()))
+    return [
+        skill for skill, quote in proof.items()
+        if (words := " ".join(re.findall(r"[a-z0-9+#]+", quote.lower()))) and f" {words} " in f" {said} " and _roots(skill) & _roots(quote)
+    ]
+
+
 def supported_form(skill: str, evidence: str) -> str | None:
     """The skill as far as the evidence backs it: unchanged, without the parts in brackets nobody
     mentioned ("Python (PyTorch)" -> "Python"), or None."""
     evidence = _NEGATED_RE.sub(" ", evidence)
     core = re.sub(r"\s*\([^)]*\)", "", skill).strip()
+    if core and any(_is_short_form(core, i) and _named(i, evidence) for i in re.findall(r"\(([^)]*)\)", skill)):
+        return skill  # "Basic Life Support (BLS)" for a material that says BLS
     if not core or not _backed(core, evidence):
         return None
     for inside in re.findall(r"\(([^)]*)\)", skill):

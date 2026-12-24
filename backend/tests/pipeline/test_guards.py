@@ -1,6 +1,9 @@
 """The deterministic validation/correction guards."""
 
+import pytest
+
 from job_taylor.pipeline.guards import (
+    drop_self_talk,
     find_deny_violations,
     fix_years_of_experience,
     load_deny_patterns,
@@ -63,3 +66,14 @@ def test_drop_unverified_skills_drops_soft_skills_without_any_leadership_evidenc
 
     assert drop_unverified_skills(["Executive Influence", "SQL"], "Wrote SQL reports.") == ["SQL"]
 
+
+
+@pytest.mark.parametrize("text, kept", [
+    ('Administrator at a dental group, where I... Correction: no "I" allowed. Final summary below. Office administrator who runs 3 locations.',
+     "Office administrator who runs 3 locations."),
+    ("Built a churn model that cut churn 12%. Let me rephrase that.", "Built a churn model that cut churn 12%."),
+    ("Wrote the final version of the safety manual.", "Wrote the final version of the safety manual."),
+    ("Led corrections for 3 county facilities.", "Led corrections for 3 county facilities."),
+])
+def test_a_drafting_note_never_reaches_the_resume(text, kept):
+    assert drop_self_talk(text) == kept
