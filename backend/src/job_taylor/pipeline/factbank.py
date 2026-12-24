@@ -13,6 +13,15 @@ from .guards import warn_unsupported_numbers
 from .runtime import warn
 
 
+def fact_evidence(fact_bank: dict | None) -> str:
+    """Every usable fact and its tags, one per line, to check skills against."""
+    return "\n".join(
+        "; ".join([str(f.get("text", "")), *map(str, f.get("tags") or [])])
+        for f in (fact_bank or {}).values()
+        if f.get("employer") != "unassigned"
+    )
+
+
 def snap_employer(employer: str, companies: list) -> str | None:
     """Map an employer label onto a parsed company name case/whitespace-
     insensitively, or onto "general"/"unassigned". None if it matches nothing."""

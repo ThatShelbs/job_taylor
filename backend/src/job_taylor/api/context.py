@@ -110,14 +110,17 @@ class AppContext:
         job = self.jobs.latest_for(meta.id)
         changed = []
         if last and last.ok and last.input_hashes:
-            changed = [k for k, v in hashes.items() if last.input_hashes.get(k, "") != v]
+            before = last.input_hashes
+            changed = [k for k, v in hashes.items() if before.get(k, "") != v]
+            if not before.get("fact_bank") and "fact_bank" in changed:
+                changed.remove("fact_bank")  # the first one is drafted by the app from the same details
         return {
             **meta.model_dump(),
             "resolved_style": spec_to_dict(resolve_style(project_style(meta))),
             "has_result": (d / "result.json").exists(),
             "has_pdf": any(f["name"].endswith(".pdf") and f["name"].startswith("out_resume_") for f in outputs),
             "inputs_changed": changed,
-            "outputs_stale": bool(meta.result_saved_at and meta.rendered_at and meta.result_saved_at > meta.rendered_at),
+            "outputs_stale": bool(meta.rendered_at and max(meta.result_saved_at or "", meta.style_saved_at or "") > meta.rendered_at),
             "active_job": job.summary() if job and not job.done else None,
         }
 

@@ -8,7 +8,9 @@ guards in job_taylor/pipeline/; this is only the live preview of them.
 
 import re
 
+from job_taylor.pipeline.factbank import fact_evidence
 from job_taylor.pipeline.guards import ANALOGY_RE, NUMBER_RE, company_keywords
+from job_taylor.pipeline.skill_evidence import skill_supported
 
 LONG_BULLET = 240
 
@@ -33,7 +35,7 @@ def _number_issues(text: str, allowed_digits: set, against: str) -> list[dict]:
 
 def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list) -> dict:
     source_digits = {_digits(n) for n in NUMBER_RE.findall(source_text)} if source_text else None
-    source_lower = source_text.lower()
+    evidence = source_text + "\n" + fact_evidence(fact_bank)
     companies = [job.get("company", "") for job in result.get("experience", [])]
 
     def common(text: str) -> list[dict]:
@@ -94,10 +96,9 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
 
     for i, skill in enumerate(result.get("skills", [])):
         issues = [x for x in common(skill) if x["kind"] == "deny"]
-        core = re.sub(r"\s*\([^)]*\)", "", skill).strip().lower()
-        if source_text and core and core not in source_lower:
+        if source_text and not skill_supported(skill, evidence):
             issues.append({"kind": "unverified", "severity": "warning",
-                           "message": "Not found verbatim in your profile or prior resume."})
+                           "message": "Not in your profile, resume, or fact bank. Keep it only if you can talk about it."})
         if issues:
             out["skills"][str(i)] = issues
 

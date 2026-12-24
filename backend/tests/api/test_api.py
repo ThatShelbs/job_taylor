@@ -58,6 +58,11 @@ def test_api_project_generate_edit_render(client):
     assert detail["result"]["summary"] == demo_data.DEMO_RESULT["summary"]
     assert detail["project"]["last_generate"]["ok"] and not detail["project"]["inputs_changed"]
     assert [f["name"] for f in detail["outputs"]][0].startswith("out_resume_")
+    store, run = client.app.state.ctx.store, detail["project"]["last_generate"]
+    for before, changed in (("", []), ("older", ["fact_bank"])):  # the first fact list is the app's own doing
+        store.touch(pid, last_generate={**run, "input_hashes": {**run["input_hashes"], "fact_bank": before}})
+        assert client.get(f"/api/projects/{pid}").json()["project"]["inputs_changed"] == changed
+    store.touch(pid, last_generate=run)
 
     result = detail["result"]
     result["summary"] = "Edited by hand."
@@ -71,6 +76,19 @@ def test_api_project_generate_edit_render(client):
         time.sleep(0.05)
     detail = client.get(f"/api/projects/{pid}").json()
     assert detail["project"]["template"] == "compact" and detail["result"]["summary"] == "Edited by hand."
+    assert detail["project"]["outputs_stale"] is False
+    changed = client.patch(f"/api/projects/{pid}", json={"style": {**detail["project"]["style"], "density": "comfortable"}}).json()
+    assert changed["outputs_stale"] is True, "a design change means the files no longer match"
+    assert client.patch(f"/api/projects/{pid}", json={"notes": "called"}).json()["outputs_stale"] is True
+
+    # typed while the files were being made: the newer words win, and the files count as behind them
+    job = client.post(f"/api/projects/{pid}/render", json={}).json()
+    result["summary"] = "Edited while rendering."
+    client.put(f"/api/projects/{pid}/result", json=result)
+    while client.get(f"/api/jobs/{job['id']}").json()["status"] not in ("succeeded", "failed") and time.time() < end + 20:
+        time.sleep(0.05)
+    detail = client.get(f"/api/projects/{pid}").json()
+    assert detail["result"]["summary"] == "Edited while rendering." and detail["project"]["outputs_stale"] is True
 
     name = detail["outputs"][0]["name"]
     assert client.get(f"/api/projects/{pid}/files/{name}").status_code == 200

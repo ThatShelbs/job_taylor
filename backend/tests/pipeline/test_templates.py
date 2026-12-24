@@ -3,7 +3,7 @@
 import docx
 import pytest
 
-from job_taylor.pipeline.extra_sections import career_years, collect_extra_sections
+from job_taylor.pipeline.extra_sections import career_years, collect_extra_sections, without_repeats
 from job_taylor.pipeline.render import fit
 from job_taylor.pipeline.render.ats_lint import lint_docx
 from job_taylor.pipeline.render.docx_builder import build_docx
@@ -154,6 +154,44 @@ def test_fit_gives_up_without_dropping_content():
     assert pages == 3 and spec.density == "tight"
     spec, pages = fit.fit_to_pages(None, None, lambda s: 3)
     assert spec.density == "standard", "no target, no refitting"
+
+
+def test_a_nearly_empty_last_page_is_pulled_back(tmp_path):
+    made = tmp_path / "resume.pdf"
+
+    def run(pages, lines):
+        def render(spec):
+            made.write_text(spec.density)
+            if isinstance(pages[spec.density], Exception):
+                raise pages[spec.density]
+            return pages[spec.density]
+
+        spec, n = fit.fit_to_pages(None, 2, render, lambda: lines, (made,))
+        return spec.density, n, made.read_text()
+
+    assert run({"standard": 2, "compact": 2, "tight": 1}, 5) == ("tight", 1, "tight")
+    assert run({"standard": 2, "compact": 1}, 30) == ("standard", 2, "standard"), "a real second page is left alone"
+    assert run({"standard": 2, "compact": 2, "tight": 2}, 5) == ("standard", 2, "standard"), "the normal files come back"
+    assert run({"standard": 2, "compact": RuntimeError("Word closed")}, 5) == ("standard", 2, "standard"), "a good PDF is never lost"
+
+
+def test_nothing_is_said_twice_and_nothing_is_lost():
+    projects = lambda *items: [{"key": "projects", "title": "Projects", "items": list(items)}]  # noqa: E731
+    left = lambda items, bullets, companies: [i for s in without_repeats(projects(*items), bullets, companies)[0] for i in s["items"]]  # noqa: E731
+    told = {"Contoso Retail": ["Built store-level demand forecasts that reduced stockouts 18%.", "Built a churn model that cut churn 12% in one year."]}
+    assert left(["Contoso Retail: built store-level demand forecasts", "Built a churn model that cut churn 12%", "Open-source chess engine in Rust"],
+                told, ["Contoso Retail"]) == ["Open-source chess engine in Rust"]
+    # no bullet tells it, so it stays, whoever it was for
+    sepsis = "Mercy Hospital: led sepsis protocol rollout, cut mortality 18%"
+    assert left([sepsis], {"Mercy Hospital": ["Cared for 12 patients a shift."]}, ["Mercy Hospital"]) == [sepsis]
+    assert left(["Cut churn 30% for a nonprofit"], {"X": ["Cut churn 12% for a retailer."]}, ["X"]) == ["Cut churn 30% for a nonprofit"]
+    assert left(["Square - open-source geometry library"], {"Square": ["Ran payments."]}, ["Square"]) == ["Square - open-source geometry library"]
+    title = ["Mercy Hospital: Sepsis Tracker", "Built a bedside screening tool used by 40 nurses"]
+    assert left(title, {"Mercy Hospital": ["Introduced a sepsis tracker."]}, ["Mercy Hospital"]) == title, "a title keeps its detail line"
+
+    awards = [{"key": "awards", "title": "Awards", "items": ["Contoso Impact Award (2024)"]}]
+    kept, by_role = without_repeats(awards, {"A": ["Ran X.", "Received the Contoso Impact Award (2024)."], "B": ["Won the Contoso Impact Award (2024)."]}, ["A", "B"])
+    assert kept == awards and by_role == {"A": ["Ran X."], "B": ["Won the Contoso Impact Award (2024)."]}, "a role is never left with no bullets"
 
 
 def test_extra_sections_are_copied_verbatim():

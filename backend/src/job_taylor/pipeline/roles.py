@@ -40,6 +40,12 @@ def _words(text: str) -> set:
     return {w[:6] for w in re.findall(r"[a-z]{4,}|\d[\d,.]*", text.lower())}
 
 
+def shared_words(text: str, other: str) -> float:
+    """The share of `text`'s own words that `other` also says (0 to 1)."""
+    words = _words(text)
+    return len(words & _words(other)) / len(words) if words else 0.0
+
+
 def role_of(text: str, company: str, jobs: list) -> str | None:
     """The role at `company` whose own source bullets clearly describe this work. None when the
     company has one role, or when no role (or more than one) matches."""

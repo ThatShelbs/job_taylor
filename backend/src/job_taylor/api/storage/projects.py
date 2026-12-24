@@ -62,7 +62,8 @@ class ProjectMeta(BaseModel):
     created_at: str
     updated_at: str
     result_saved_at: str | None = None
-    rendered_at: str | None = None
+    rendered_at: str | None = None  # when the files on disk were asked for
+    style_saved_at: str | None = None
     last_generate: LastRun | None = None
     last_render: LastRun | None = None
 
@@ -212,6 +213,7 @@ class ProjectStore:
     def update(self, pid: str, patch: dict) -> ProjectMeta:
         meta = self.get(pid)
         data = meta.model_dump()
+        before_style = {**(data.get("style") or {}), "template": data["template"]}
         for key, value in patch.items():
             if key not in EDITABLE_FIELDS:
                 continue
@@ -235,6 +237,8 @@ class ProjectStore:
         if "outcome_stage" in patch and patch["outcome_stage"] is not None:
             self._apply_outcome(data, patch)
         data["style"] = {**(data.get("style") or {}), "template": data["template"]}
+        if data["style"] != before_style:
+            data["style_saved_at"] = stamp()
         data["updated_at"] = now()
         meta = ProjectMeta(**data)
         self._write_meta(meta)

@@ -1,22 +1,21 @@
-import { Copy, FileText, FolderOpen, MessageSquareQuote, MoreHorizontal, RefreshCcw, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, FileText, FolderOpen, MessageSquareQuote, MoreHorizontal, RefreshCcw, Sparkles, Trash2 } from "lucide-react";
+import type { ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Monogram } from "@/components/shared/Monogram";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Kbd } from "@/components/ui/kbd";
-import { Tooltip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api/client";
 import { usePatchProject } from "@/lib/api/queries";
 import type { FileInfo, JobSummary, Project } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
-import { formatDate, isMac, relativeTime } from "@/lib/utils";
+import { formatDate, relativeTime } from "@/lib/utils";
 import { DownloadMenu } from "./DownloadMenu";
 import { EditableTitle } from "./EditableTitle";
 import { SaveIndicator, type SaveState } from "./SaveIndicator";
 import { StatusMenu } from "./StatusMenu";
 
-/** Title, status and the primary actions (re-render, regenerate, more) for one project. */
+/** Title, status and the primary actions (download, improve, more) for one project. */
 export function WorkspaceHeader({
   project,
   outputs,
@@ -24,11 +23,10 @@ export function WorkspaceHeader({
   hasDraft,
   saveState,
   running,
-  stale,
+  downloading,
   blockedInputs,
-  rendering,
   generating,
-  onRender,
+  onDownload,
   onGenerate,
   onInterview,
   onDuplicate,
@@ -41,11 +39,10 @@ export function WorkspaceHeader({
   hasDraft: boolean;
   saveState: SaveState;
   running: boolean;
-  stale: boolean;
+  downloading: boolean;
   blockedInputs: boolean | undefined;
-  rendering: boolean;
   generating: boolean;
-  onRender: () => void;
+  onDownload: ComponentProps<typeof DownloadMenu>["onDownload"];
   onGenerate: () => void;
   onInterview: () => void;
   onDuplicate: () => void;
@@ -63,43 +60,51 @@ export function WorkspaceHeader({
           <EditableTitle value={project.name} onSave={(name) => patch.mutate({ name }, { onError })} />
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
             <StatusMenu project={project} onChange={(status) => patch.mutate({ status })} />
-            {project.company && <span>{project.company}</span>}
+            {project.company && !project.name.includes(project.company) && <span>{project.company}</span>}
             {project.posting_id && (
               <Link to={ROUTES.jobSearchPipeline} className="rounded-full border px-2 py-0.5 text-[11px] font-medium hover:bg-secondary">
                 From job search
               </Link>
             )}
             <span className="hidden sm:inline">·</span>
-            <span>Created {formatDate(project.created_at)}</span>
-            {project.last_generate?.ok && (
-              <>
-                <span className="hidden sm:inline">·</span>
-                <span>Generated {relativeTime(project.last_generate.when)}</span>
-              </>
-            )}
+            <span>{project.last_generate?.ok ? `Written ${relativeTime(project.last_generate.when)}` : `Added ${formatDate(project.created_at)}`}</span>
           </div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {hasDraft && <SaveIndicator state={saveState} />}
-        {hasDraft && <DownloadMenu pid={project.id} outputs={outputs} />}
-        {hasDraft && (
-          <Tooltip content={<span>Apply your edits to the Word and PDF files <Kbd className="ml-1 border-background/30 bg-background/15 text-background">{isMac ? "⌘" : "Ctrl"} S</Kbd></span>}>
-            <Button variant={stale ? "default" : "outline"} onClick={onRender} disabled={running} loading={rendering}>
-              <RefreshCcw /> Re-render
-            </Button>
-          </Tooltip>
-        )}
-        <Button variant={hasDraft ? "outline" : "gradient"} onClick={onGenerate} disabled={running || blockedInputs} loading={generating}>
-          <Sparkles /> {hasDraft ? "Regenerate" : "Generate"}
-        </Button>
-        {hasDraft && (
-          <Tooltip content="Answer a few questions about this role, then regenerate with what you share">
-            <Button variant="outline" onClick={onInterview} disabled={running || blockedInputs}>
-              <MessageSquareQuote /> Experience Check-In
-            </Button>
-          </Tooltip>
+        {hasDraft ? (
+          <>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={running || blockedInputs} loading={generating}>
+                  {!generating && <Sparkles />} Improve <ChevronDown className="!size-3.5 opacity-60" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuItem onSelect={onInterview} className="items-start">
+                  <MessageSquareQuote className="mt-0.5" />
+                  <span>
+                    <span className="block font-medium">Experience Check-In</span>
+                    <span className="block text-xs text-muted-foreground">Answer a few questions, then get a stronger draft</span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onGenerate} className="items-start">
+                  <RefreshCcw className="mt-0.5" />
+                  <span>
+                    <span className="block font-medium">Write a fresh draft</span>
+                    <span className="block text-xs text-muted-foreground">Same materials. This version stays in History</span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DownloadMenu outputs={outputs} disabled={running && !downloading} loading={downloading} onDownload={onDownload} />
+          </>
+        ) : (
+          <Button variant="gradient" onClick={onGenerate} disabled={running || blockedInputs} loading={generating}>
+            {!generating && <Sparkles />} Create my resume
+          </Button>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -9,9 +9,9 @@ import re
 from job_taylor.claude_cli import find_claude_cli, invoke_claude
 
 from .coverage import contains_term
-from .guards import is_soft_skill
 from .roles import role_labels
 from .runtime import warn
+from .skill_evidence import is_soft_skill
 from .skill_lists import skill_key
 
 ANALYZER_SYSTEM_PROMPT = """You are a job posting analyzer. You only extract; you do not \

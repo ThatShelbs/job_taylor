@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .coverage import keyword_coverage
+from .factbank import fact_evidence
 from .guards import (
     find_deny_violations,
     remove_em_dashes,
@@ -132,7 +133,7 @@ def revalidate_result(result: dict, ctx: dict) -> None:
                 warn_unsupported_numbers(text, f"a bullet under {company}", source_text)
     warn_analogy_phrasing(bullets_by_company)
     if source_text:
-        warn_unverified_skills(result["skills"], source_text)
+        warn_unverified_skills(result["skills"], source_text + "\n" + fact_evidence(bank))
         for i, p in enumerate(result.get("cover_letter") or [], 1):
             warn_unsupported_numbers(p["text"], f"cover letter paragraph {i}", source_text)
 

@@ -24,7 +24,9 @@ export function PreviewPane({
   stale: boolean;
   wordAvailable: boolean | undefined;
 }) {
-  const [mode, setMode] = useState<"pdf" | "live">("pdf");
+  // Until someone picks a view: the PDF, or the live draft while edits aren't in the PDF yet.
+  const [picked, setMode] = useState<"pdf" | "live" | null>(null);
+  const mode = picked ?? (stale && draft ? "live" : "pdf");
 
   // grid-cols-1 (minmax(0,1fr)) lets the column shrink; otherwise the PDF's
   // own width would size the track and the viewer could never fit it.
@@ -48,9 +50,9 @@ export function PreviewPane({
           ))}
         </div>
         {mode === "pdf" && stale && pdfUrl && (
-          <Tooltip content="The PDF shows the last render. Re-render to include your latest edits.">
+          <Tooltip content="Your latest edits go into the PDF when you download it.">
             <Badge variant="warning" className="cursor-default">
-              Edits not rendered
+              Before your edits
             </Badge>
           </Tooltip>
         )}
@@ -65,7 +67,7 @@ export function PreviewPane({
         ) : draft ? (
           <div className="grid gap-3">
             <Callout tone="warning" title="No PDF for this version">
-              {wordAvailable ? "Re-render to create one." : "PDF export needs Microsoft Word. Showing the live draft instead."}
+              {wordAvailable ? "Download makes one." : "PDF export needs Microsoft Word. Showing the live draft instead."}
             </Callout>
             <ResumePaper draft={draft} look={project.resolved_style} />
           </div>

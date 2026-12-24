@@ -44,6 +44,8 @@ export function SkillsEditor({ draft, update, lint }: { draft: Draft; update: Up
           const sev = worst(issues);
           const chip = (
             <span
+              tabIndex={issues ? 0 : undefined}
+              data-flagged={(sev && sev !== "info") || undefined}
               className={cn(
                 "group inline-flex h-7 items-center gap-1 rounded-md border bg-background pl-2.5 pr-1 text-[13px]",
                 sev === "error" && "border-destructive/50 bg-destructive/[0.06] text-destructive",

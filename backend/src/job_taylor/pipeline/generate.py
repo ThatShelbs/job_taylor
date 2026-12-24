@@ -1,6 +1,7 @@
 """The Claude-backed half of a run: draft, structure, validate, and assemble the result."""
 
 import argparse
+import re
 import sys
 from datetime import datetime
 
@@ -8,8 +9,8 @@ from job_taylor.config import DRAFT_EFFORT, EFFORT
 
 from .cover_letter import draft_cover_letter, validate_cover_letter
 from .coverage import keyword_coverage
-from .extra_sections import career_years, collect_extra_sections
-from .factbank import split_citation, validate_citations
+from .extra_sections import career_years, collect_extra_sections, without_repeats
+from .factbank import fact_evidence, split_citation, validate_citations
 from .guards import (
     drop_unverified_skills,
     find_deny_violations,
@@ -36,9 +37,9 @@ from .posting_analysis import (
     positioning_missing,
     priorities_block,
 )
-from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_bullet_length
+from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_bullet_length, resolve_style
 from .result import RESULT_SCHEMA, report_deny_violations
-from .roles import drop_other_role_work, employer_of, fact_roles, role_labels
+from .roles import drop_other_role_work, employer_of, fact_roles, role_labels, unique_companies
 from .runtime import stage, warn
 from .skill_lists import build_skill_groups, merge_and_sort_skills
 from .tailoring import tailor_content
@@ -73,6 +74,16 @@ def _read_extra_context(args: argparse.Namespace) -> str:
         "CANDIDATE INTERVIEW NOTES (the candidate's own words, given for this application; true and "
         "usable as source material, but still never add a figure or tool they did not state):\n" + text
     )
+
+
+def _own_words(args: argparse.Namespace) -> str:
+    """Only what the candidate said in those notes. The questions name skills they may not have, and
+    the posting insights list gaps, so neither is ever evidence."""
+    path = getattr(args, "extra_context", None)
+    if not path or not path.exists():
+        return ""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return "\n".join(re.sub(r"^A:\s*", "", line) for line in lines if not line.startswith("Q:"))
 
 
 def _read_posting_insights(args: argparse.Namespace) -> str:
@@ -194,24 +205,25 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
 
     profile_skills = ctx["profile_skills"]
     skills = [normalize_text(s) for s in merge_and_sort_skills(tailored["skills"], profile_skills, job_text)]
-    fact_evidence = "\n".join(
-        " ".join([str(f.get("text", "")), *map(str, f.get("tags") or [])])
-        for f in (fact_bank or {}).values()
-        if f.get("employer") != "unassigned"
-    )
-    skills = drop_unverified_skills(skills, ctx["source_text"], fact_evidence + "\n" + notes)
+    skills = drop_unverified_skills(skills, ctx["source_text"], fact_evidence(fact_bank) + "\n" + _own_words(args))
     if analysis:
         skills = apply_acronym_pairs(skills, analysis["acronym_pairs"], job_text)
         warn_unsupported_title(summary, analysis["target_title"], ctx["source_text"])
     skill_groups = build_skill_groups(skills, tailored["draft"])
 
-    source_text = ctx["source_text"] + "\n" + notes
+    source_text = ctx["source_text"] + "\n" + _own_words(args)
     warn_unsupported_numbers(summary, "the summary", source_text)
     for company, bullets in bullets_by_company.items():
         for bullet in bullets:
             warn_unsupported_numbers(bullet, f"a bullet under {company}", source_text)
 
+    shown = {key for key, _, visible in resolve_style(style).sections if visible}
     extra_sections = collect_extra_sections(ctx["profile_path"], ctx["resume_path"])
+    hidden = [s for s in extra_sections if s["key"] not in shown]
+    extra_sections, bullets_by_company = without_repeats(
+        [s for s in extra_sections if s["key"] in shown], bullets_by_company, unique_companies(jobs)
+    )
+    extra_sections += hidden  # kept with the result, so the Design tab can still show them
     violations = find_deny_violations(summary, bullets_by_company, skills, deny_patterns, extra_sections)
     if violations:
         report_deny_violations(violations, ctx["deny_name"])
