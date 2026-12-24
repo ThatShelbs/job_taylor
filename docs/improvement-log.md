@@ -88,6 +88,8 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
   ("logging order problems and returns in Zendesk"). A yes with no job stays in the skills list. The summary doesn't
   retell the bullets. Numbers keep the thing the person counted. A certificate already on the page isn't repeated as
   a skill. While questions are open, the finished resume no longer says "apply".
+- **Also:** suggested wording no longer promotes people ("Owned relationships" for a first point of contact) or
+  renames what they counted.
 - **Proof:** six more comparisons, all won by the new version. The nurse: 28 to 30 before, 35 to 38 without any
   answers; in the round with answers, 18 to 22 before and 40 to 42 after. The administrator with answers: 25 to 35
   before, 45 to 58 after. It is a model's opinion, not callbacks, and the answers were made up for the test. The

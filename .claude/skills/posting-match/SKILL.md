@@ -60,11 +60,16 @@ work history could truthfully say yes.
   thinking", "informed X"), leave it "". Leave it "" for tools and
   software: only the candidate knows where they used one.
 
-Two ways a good match turns into a bad line:
+Four ways a good match turns into a bad line:
 - **The wrong sense.** Use the posting's term only as the field uses it. A north star metric is the
   one measure a whole product steers by, so tracking churn isn't "defining north star metrics".
 - **Bolting it on.** "Applying causal inference to 40 A/B tests" adds a keyword to work that already
   is that. If the term adds nothing a reader would learn from, leave `line` "" and let it be a skill.
+- **Promoting them.** The verb stays at the level of their own words: a first point of contact did not
+  "own relationships", and someone who helped with a rollout did not "lead" it. People tap yes to a
+  line that sounds good, then can't defend it on the phone.
+- **Renaming what they counted.** "5 to 6 patients per shift" is an assignment, not "a caseload of 5
+  to 6 patients" because the posting has caseloads. The number keeps its own noun.
 
 **Licenses, certifications, degrees and years** are only ever **shown** (quote the line that states
 the one asked for; an RN shows "active RN license") or **none**.
