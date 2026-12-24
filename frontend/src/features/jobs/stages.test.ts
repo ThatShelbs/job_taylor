@@ -27,6 +27,16 @@ describe("generation stepper", () => {
     expect(stepsFor(job({ kind: "render" })).map((s) => s.key)).toEqual(["preparing", "validating", "rendering", "pdf"]);
   });
 
+  it("only talks about tailoring for jobs that tailor", () => {
+    const text = (kind: string) => stepsFor(job({ kind: kind as JobSummary["kind"] })).map((s) => `${s.label} ${s.detail}`).join(" ");
+    expect(text("generate")).toMatch(/Cutting the pattern/);
+    for (const kind of ["ingest", "fact_bank", "interview", "job_search", "job_search_draft", "job_search_suggest", "job_search_discover", "job_search_login"]) {
+      expect(text(kind)).not.toMatch(/cutting the pattern|tailors|never-claim|pressing/i);
+    }
+    expect(text("ingest")).toMatch(/Reading your resume/);
+    expect(text("job_search_login")).toMatch(/Waiting for you to sign in/);
+  });
+
   it("adds a reported stage it didn't predict, before rendering", () => {
     const keys = stepsFor(job({ stages_seen: ["preparing", "cover_letter"] })).map((s) => s.key);
     expect(keys.indexOf("cover_letter")).toBe(keys.indexOf("rendering") - 1);

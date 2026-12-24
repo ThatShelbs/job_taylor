@@ -22,6 +22,7 @@ export type { TrackOptions } from "./types";
 
 const ActionsContext = createContext<JobActions | null>(null);
 const StreamsContext = createContext<Record<string, JobStream>>({});
+const TrackedContext = createContext<Record<string, Tracked>>({});
 
 export function useJobs(): JobActions {
   const ctx = useContext(ActionsContext);
@@ -32,6 +33,19 @@ export function useJobs(): JobActions {
 export function useJobState(jobId: string | null | undefined): JobStream | null {
   const streams = useContext(StreamsContext);
   return jobId ? (streams[jobId] ?? null) : null;
+}
+
+/**
+ * The unfinished job whose kind matches, or null. Every job the UI starts, or finds running on load,
+ * is tracked here, so this stays right when the person changes page and comes back.
+ */
+export function useActiveJob(matches: (kind: string) => boolean): { id: string; job: JobSummary; lines: string[] } | null {
+  const tracked = useContext(TrackedContext);
+  const streams = useContext(StreamsContext);
+  const entry = Object.values(tracked).find((t) => matches(t.job.kind) && !streams[t.job.id]?.done);
+  if (!entry) return null;
+  const stream = streams[entry.job.id];
+  return { id: entry.job.id, job: stream?.job ?? entry.job, lines: stream?.lines ?? [] };
 }
 
 function JobWatcher({ id, onUpdate }: { id: string; onUpdate: (id: string, s: JobStream) => void }) {
@@ -86,6 +100,8 @@ export function JobCenter({ children }: { children: ReactNode }) {
           action: { label: "Details", onClick: () => setOpenId(id) },
           duration: 10_000,
         });
+      } else {
+        entry?.opts.onFailure?.(job); // cancelled on purpose, so there is nothing to announce
       }
     },
     [tracked, qc, navigate],
@@ -99,7 +115,7 @@ export function JobCenter({ children }: { children: ReactNode }) {
   return (
     <ActionsContext.Provider value={actions}>
       <StreamsContext.Provider value={streams}>
-        {children}
+        <TrackedContext.Provider value={tracked}>{children}</TrackedContext.Provider>
         {Object.keys(tracked).map((id) => (
           <JobWatcher key={id} id={id} onUpdate={onUpdate} />
         ))}

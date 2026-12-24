@@ -8,9 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useJobs, useJobState } from "@/features/jobs/JobCenter";
+import { useActiveJob, useJobs } from "@/features/jobs/JobCenter";
 import { api } from "@/lib/api/client";
-import { useSystem } from "@/lib/api/queries";
 import type { JobSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { jsKeys, useReadiness, useSuggestions, useTargets } from "./api";
@@ -101,7 +100,6 @@ export default function CompaniesPage() {
   const { data: readiness } = useReadiness();
   const { data } = useTargets();
   const { data: suggestions } = useSuggestions();
-  const { data: system } = useSystem();
   const targets = data?.targets ?? [];
   const max = data?.max ?? 100;
   const room = max - targets.length;
@@ -110,12 +108,10 @@ export default function CompaniesPage() {
   const [count, setCount] = useState("30");
   const [clusters, setClusters] = useState<string[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [jobId, setJobId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const running = jobId ?? system?.active_jobs.find((j) => j.kind.startsWith("job_search"))?.id ?? null;
-  const stream = useJobState(running);
-  const busy = !!running && !(stream?.done ?? false);
+  const active = useActiveJob((kind) => kind.startsWith("job_search"));
+  const busy = !!active;
   const clusterOptions = readiness?.options.clusters ?? {};
 
   const refresh = () => qc.invalidateQueries({ queryKey: jsKeys.all });
@@ -131,10 +127,7 @@ export default function CompaniesPage() {
   });
 
   const startJob = (path: string, body: object, title: string) =>
-    api.post<JobSummary>(path, body).then((job) => {
-      setJobId(job.id);
-      track(job, { title, open: false, successMessage: `${title}: done` });
-    });
+    api.post<JobSummary>(path, body).then((job) => track(job, { title, open: false, successMessage: `${title}: done` }));
   const suggest = useMutation({
     mutationFn: () => startJob("/api/job-search/targets/suggest", { count: Math.min(Number(count), room), clusters: clusters.length ? clusters : undefined }, "Finding companies for you"),
     onError: (e) => toast.error((e as Error).message),
@@ -205,7 +198,7 @@ export default function CompaniesPage() {
             <Sparkles /> Suggest companies
           </Button>
         </div>
-        {busy && <p className="text-sm text-muted-foreground" role="status">{stream?.lines.filter((l) => l.trim()).at(-1) ?? "Working..."}</p>}
+        {active && <p className="text-sm text-muted-foreground" role="status">{active.lines.filter((l) => l.trim()).at(-1) ?? "Working..."}</p>}
 
         {suggestions && suggestions.companies.length > 0 && (
           <div className="grid gap-4 border-t pt-4">

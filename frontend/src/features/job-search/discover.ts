@@ -42,6 +42,31 @@ export function filterPostings(list: Posting[], f: Filters): Posting[] {
   );
 }
 
+const CHOOSING = new Set(["filtering", "scoring", "verifying", "researching", "ranking", "finalizing"]);
+
+/** What the empty results area says while a job runs. The step by step progress is shown in the search card above it. */
+export function busyMessage(job: { kind: string; stage: string } | null): { title: string; description: string } {
+  if (job?.kind === "job_search_draft") {
+    return {
+      title: "Reading your resume",
+      description: "Claude is drafting your titles, role keywords and level. No search is running yet. You can change what it picks on the Preferences tab.",
+    };
+  }
+  const description = "Results appear here when the search finishes. It can take several minutes, and it keeps going if you leave this page.";
+  if (job && CHOOSING.has(job.stage)) return { title: "Choosing your best matches", description };
+  return { title: job && job.stage !== "queued" && job.stage !== "preparing" ? "Looking for openings" : "Starting your search", description };
+}
+
+/**
+ * Newly saved preferences under a form that is still open: fields the person changed keep their edits,
+ * everything else follows what was saved (for example a draft that finished in the background).
+ */
+export function rebaseForm(form: Preferences, before: Preferences, saved: Preferences): Preferences {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const edits = Object.entries(form).filter(([k, v]) => !same(v, before[k as keyof Preferences]));
+  return { ...saved, ...Object.fromEntries(edits) };
+}
+
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
 /** "Checked 42 companies' career sites. 1,180 listings were not your role. 64 roles failed your filters." */

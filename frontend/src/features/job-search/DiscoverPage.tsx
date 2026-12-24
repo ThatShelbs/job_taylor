@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ExternalLink, RefreshCw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ChevronDown, ExternalLink, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -10,21 +10,21 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { stepsFor } from "@/features/jobs/stages";
-import { useJobs, useJobState } from "@/features/jobs/JobCenter";
+import { useActiveJob, useJobs } from "@/features/jobs/JobCenter";
 import { api } from "@/lib/api/client";
-import { keys, useSettings, useSystem } from "@/lib/api/queries";
+import { keys, useSettings } from "@/lib/api/queries";
 import type { JobSummary, Project } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { jsKeys, usePostings, usePreferences, useReadiness, useRun, useRuns, useTargets } from "./api";
 import { PostingCard } from "./components/PostingCard";
 import { atsLabel, REJECTION_LABELS } from "./format";
-import { searchSummary, filterPostings, runSummary, type Filters } from "./discover";
+import { busyMessage, filterPostings, runSummary, searchSummary, type Filters } from "./discover";
 import { TailorDialog } from "./TailorDialog";
 import type { Posting } from "./types";
 
 type Sort = "overall" | "fresh" | "skills";
-const SEARCH_KINDS = ["job_search", "job_search_draft"];
+const isSearch = (kind: string) => kind === "job_search" || kind === "job_search_draft";
 
 function sortPostings(list: Posting[], sort: Sort): Posting[] {
   const skills = (p: Posting) => ["skills", "leadership", "domain", "seniority_realism"].reduce((n, k) => n + (p.fit?.subscores[k]?.score ?? 0), 0);
@@ -55,18 +55,14 @@ function ReadinessBanner() {
   );
 }
 
-function RunProgress({ jobId }: { jobId: string }) {
-  const stream = useJobState(jobId);
-  const job = stream?.job;
-  if (!job) return <p className="text-sm text-muted-foreground">Starting...</p>;
-  const steps = stepsFor(job);
-  const step = steps.find((s) => s.key === job.stage);
-  const last = stream?.lines.filter((l) => l.trim()).at(-1);
+function RunProgress({ job, lines }: { job: JobSummary; lines: string[] }) {
+  const step = stepsFor(job).find((s) => s.key === job.stage);
+  const last = lines.filter((l) => l.trim()).at(-1);
   return (
     <div className="grid gap-1" role="status" aria-live="polite">
       <div className="flex items-center gap-2 text-sm font-medium">
         <span className="relative flex size-2"><span className="absolute inset-0 animate-ping rounded-full bg-primary/50" /><span className="relative size-2 rounded-full bg-primary" /></span>
-        {step?.label ?? "Working"}
+        {step?.label ?? (job.status === "queued" ? "Starting" : "Finishing up")}
       </div>
       <p className="text-xs text-muted-foreground">{step?.detail}</p>
       {last && <p className="truncate text-xs text-muted-foreground">{last}</p>}
@@ -97,13 +93,11 @@ export default function DiscoverPage() {
   const { data: readiness } = useReadiness();
   const { data: prefs } = usePreferences();
   const { data: targetData } = useTargets();
-  const { data: system } = useSystem();
   const { data: postings = [] } = usePostings();
   const { data: runs = [] } = useRuns();
   const latest = runs[0]?.id;
   const { data: report } = useRun(latest);
 
-  const [jobId, setJobId] = useState<string | null>(null);
   const [view, setView] = useState<"latest" | "saved">("latest");
   const [sort, setSort] = useState<Sort>("overall");
   const [filters, setFilters] = useState<Filters>({ isNew: false, fresh: false, strong: false, careersOnly: false });
@@ -111,18 +105,16 @@ export default function DiscoverPage() {
   const [starting, setStarting] = useState(false);
   const autoStarted = useRef(false);
 
-  const running = jobId ?? system?.active_jobs.find((j) => SEARCH_KINDS.includes(j.kind))?.id ?? null;
-  const runningStream = useJobState(running);
-  const busy = starting || (!!running && !(runningStream?.done ?? false));
+  const active = useActiveJob(isSearch);
+  const busy = starting || !!active;
 
   const startSearch = async () => {
     const count = prefs?.count ?? 5;
     const job = await api.post<JobSummary>("/api/job-search/search", { count });
-    setJobId(job.id);
     track(job, { title: `Searching for your top ${count}`, open: false, successMessage: "Search finished" });
   };
 
-  const refresh = async () => {
+  const findJobs = async () => {
     setStarting(true);
     try {
       await startSearch();
@@ -133,27 +125,31 @@ export default function DiscoverPage() {
     }
   };
 
-  // First visit with a resume or profile: draft the settings, then run the first search, with no clicks.
+  // First visit with a resume or profile: draft the preferences, then run the first search, with no clicks.
+  // Coming back (or reloading) while that draft is running picks it up instead of asking for a second one.
   useEffect(() => {
     if (!readiness?.first_run || autoStarted.current) return;
     autoStarted.current = true;
     setStarting(true);
-    api.post<JobSummary>("/api/job-search/preferences/draft")
+    api.get<JobSummary[]>("/api/jobs")
+      .then((jobs) => {
+        const other = jobs.find((j) => (j.kind as string).startsWith("job_search"));
+        if (!other) return api.post<JobSummary>("/api/job-search/preferences/draft");
+        return (other.kind as string) === "job_search_draft" ? other : null;
+      })
       .then((job) => {
-        setJobId(job.id);
+        if (!job) return;
         track(job, {
           title: "Setting up your search",
           open: false,
-          successMessage: "Settings drafted. Starting your first search.",
+          successMessage: "Preferences drafted. Starting your first search.",
           onSuccess: async () => {
             await Promise.all([qc.invalidateQueries({ queryKey: jsKeys.prefs }), qc.invalidateQueries({ queryKey: jsKeys.readiness })]);
-            try {
-              await startSearch();
-            } catch (e) {
-              toast.error((e as Error).message);
-            }
+            await findJobs();
           },
-          onFailure: () => toast.error("Could not draft your settings. Open Settings to fill them in."),
+          onFailure: (j) => {
+            if (j.status === "failed") toast.error("Could not draft your preferences. You can fill them in on the Preferences tab.");
+          },
         });
       })
       .catch((e) => toast.error((e as Error).message))
@@ -208,13 +204,19 @@ export default function DiscoverPage() {
   const chips = prefs ? searchSummary(prefs) : [];
   const summary = report ? runSummary(report) : null;
 
+  const empty = activeFilters && base.length
+    ? { title: "No openings match these filters", description: "Turn a filter off to see the rest." }
+    : busy
+      ? busyMessage(active?.job ?? null)
+      : { title: "No results yet", description: "Press Find jobs to search company career pages and job boards. Results are ranked by fit and freshness." };
+
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <ReadinessBanner />
 
       <Card className="grid gap-3 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <div className="text-sm font-medium">Your search</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {chips.length ? chips.map((c) => <Badge key={c} variant="secondary">{c}</Badge>) : <span className="text-sm text-muted-foreground">Using what is on your resume.</span>}
@@ -222,12 +224,12 @@ export default function DiscoverPage() {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Button asChild variant="outline" size="sm"><Link to={ROUTES.jobSearchPreferences}><SlidersHorizontal /> Edit</Link></Button>
-            <Button variant="gradient" onClick={refresh} loading={starting && !running} disabled={busy}>
-              <RefreshCw /> {runs.length ? "Refresh" : "Find jobs"}
+            <Button variant="gradient" onClick={findJobs} loading={starting && !active} disabled={busy}>
+              <Search /> Find jobs
             </Button>
           </div>
         </div>
-        {busy && running && <RunProgress jobId={running} />}
+        {active && <RunProgress job={active.job} lines={active.lines} />}
         {!busy && runs.length > 0 && !summary?.empty && report?.finished && (
           <p className="text-xs text-muted-foreground">Last run {new Date(report.finished).toLocaleString()}. Fresh postings rank higher: a role open 14+ days may already be in panel interviews.</p>
         )}
@@ -266,11 +268,7 @@ export default function DiscoverPage() {
       </div>
 
       {shown.length === 0 ? (
-        <EmptyState
-          icon={Sparkles}
-          title={busy ? "Searching job boards and company career pages..." : activeFilters && base.length ? "No openings match these filters" : "No results yet"}
-          description={activeFilters && base.length ? "Try a broader title or location, or turn a filter off to see the rest." : "Press Find jobs to search company career pages and job boards. Results are ranked by fit and freshness."}
-        />
+        <EmptyState icon={Sparkles} {...empty} />
       ) : (
         <div className="grid gap-3">
           {shown.map((p) => (

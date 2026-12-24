@@ -106,7 +106,7 @@ export function TailorDialog({
                 </Button>
               }
             >
-              A tailored resume can only use what is really in your history. This posting stays in your Interested list until you are ready.
+              A tailored resume can only use what is really in your history. This posting stays on your pipeline board until you are ready.
             </Callout>
           ) : (
             <>

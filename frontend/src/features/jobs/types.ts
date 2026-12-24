@@ -6,6 +6,7 @@ export interface TrackOptions {
   coverLetter?: boolean;
   successMessage?: string;
   onSuccess?: (job: JobSummary) => void;
+  /** The job failed or was cancelled (`job.status` says which), so nothing was produced. */
   onFailure?: (job: JobSummary) => void;
 }
 

@@ -12,13 +12,13 @@ const TABS = [
 
 export default function JobSearchLayout() {
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 p-6">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-6">
       <PageHeader
         eyebrow="Job search"
         title="Find the roles worth applying to"
         description="Pulls postings straight from company career pages, where applicant pools are smaller, then ranks them by fit and freshness. Start a resume from any result with one click."
       />
-      <nav aria-label="Job search sections" className="flex gap-1 border-b">
+      <nav aria-label="Job search sections" className="flex border-b sm:gap-1">
         {TABS.map((t) => (
           <NavLink
             key={t.to}
@@ -26,7 +26,7 @@ export default function JobSearchLayout() {
             end={t.end}
             className={({ isActive }) =>
               cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors",
+                "-mb-px border-b-2 px-2 py-2 sm:px-3 text-sm font-medium transition-colors",
                 isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )
             }
