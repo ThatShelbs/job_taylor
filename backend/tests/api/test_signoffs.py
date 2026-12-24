@@ -66,3 +66,21 @@ def test_a_detail_keeps_its_label_and_an_empty_one_is_not_saved(client):
     detail = {"skill": "Analysts hired", "kind": "detail", "status": "yes", "employer": "Northwind Traders"}
     items = save(client, {**detail, "line": "5 hired"}, {**detail, "skill": "Budget", "line": " "}).json()["items"]
     assert [i["line"] for i in items] == ["Analysts hired: 5 hired"]
+
+
+def test_a_certificate_cannot_be_signed_off(client):
+    assert save(client, {"skill": "PMP", "status": "yes"}).status_code == 422
+    assert save(client, {"skill": "PMP", "status": "no"}).status_code == 200
+
+
+def test_the_same_detail_at_two_jobs_is_two_answers(client):
+    detail = {"skill": "Team size", "kind": "detail", "status": "yes"}
+    items = save(client, {**detail, "employer": "Northwind Traders", "line": "7"}, {**detail, "employer": "Contoso Retail", "line": "3"}).json()["items"]
+    assert [(i["employer"], i["line"]) for i in items] == [("Northwind Traders", "Team size: 7"), ("Contoso Retail", "Team size: 3")]
+
+
+def test_a_declined_skill_typed_back_in_is_flagged(client):
+    pid = client.post("/api/projects", json={"job_text": JOB_TEXT}).json()["project"]["id"]
+    save(client, {"skill": "Stakeholder Management", "status": "no"})
+    issue = lint(client, pid, {"summary": "", "experience": [], "skills": ["Stakeholder Management"]})["skills"]["0"][0]
+    assert "keep this off" in issue["message"]

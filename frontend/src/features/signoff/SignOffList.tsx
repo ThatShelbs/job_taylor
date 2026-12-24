@@ -4,7 +4,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { SignOffAsk } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import { withDetail, type Answers } from "./signoff";
+import { askKey, withDetail, type Answers } from "./signoff";
 
 const GROUPS = [
   { match: "basic", title: "Everyday for this work", hint: "Most people doing your job have these, so they're on. Tap any that isn't true for you." },
@@ -42,11 +42,11 @@ export function SignOffList({
           </p>
           <div className="mt-3 grid gap-3">
             {details.map((a) => (
-              <label key={a.skill} className="grid gap-1 text-sm">
+              <label key={askKey(a)} className="grid gap-1 text-sm">
                 {a.because}
                 <Input
-                  value={answers[a.skill]?.line ?? ""}
-                  onChange={(e) => onChange(withDetail(answers, a.skill, e.target.value))}
+                  value={answers[askKey(a)]?.line ?? ""}
+                  onChange={(e) => onChange(withDetail(answers, a, e.target.value))}
                   placeholder={a.example ? `Such as: ${a.example}` : undefined}
                 />
               </label>

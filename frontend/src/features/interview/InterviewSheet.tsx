@@ -121,9 +121,17 @@ export function InterviewSheet({
 
           {data && (
             <>
-              {data.questions.map((q, i) => (
+              {asks.length > 0 && <SignOffList asks={asks} answers={decisions} companies={data.companies} onChange={setChanged} />}
+
+              {data.questions.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold">If you have another minute</h3>
+                  <p className="mt-0.5 text-sm text-muted-foreground">One real example is worth more than any skill. Rough notes are fine.</p>
+                </div>
+              )}
+              {data.questions.map((q) => (
                 <div key={q.id} className="grid gap-2">
-                  <Field label={`${i + 1}. ${q.question}`} hint={q.why} htmlFor={`iv-${q.id}`}>
+                  <Field label={q.question} hint={q.why} htmlFor={`iv-${q.id}`}>
                     <Textarea
                       id={`iv-${q.id}`}
                       value={draft.answers[q.id]?.text ?? ""}
@@ -146,8 +154,6 @@ export function InterviewSheet({
                   )}
                 </div>
               ))}
-
-              {asks.length > 0 && <SignOffList asks={asks} answers={decisions} companies={data.companies} onChange={setChanged} />}
             </>
           )}
         </div>

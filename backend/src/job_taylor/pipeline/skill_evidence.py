@@ -138,18 +138,75 @@ def _backed(name: str, evidence: str) -> bool:
     )
 
 
+# Settled by a background check or a certificate, never by a judgment call.
+_DEGREE_OR_YEARS_RE = re.compile(
+    r"\b(?:degree|bachelor\w*|master['’]?s|associate['’]?s|b\.?s\.?c?|m\.?s\.?c|mba|ph\.?d|doctorate|juris doctor|j\.d|diploma|ged|"
+    r"(?:b\.?a|m\.?a|b\.?s|m\.?s)\.? in|years?|yrs?)\b",
+    re.IGNORECASE,
+)
+_LICENSE_RE = re.compile(
+    r"\b(?:certifi\w+|licen[sc]\w*|accredit\w*|clearance|citizen\w*|work authori[sz]ation|visa|notary|bar admission|board eligible|"
+    r"pmp|cspo|csm|cpa|cfa|cissp|shrm\w*|s?phr|rn|lpn|lvn|cna|registered nurse|cdl|bls|acls|pals|lcsw|lmft|ccna|ccnp|itil|comptia|"
+    r"six sigma|(?:black|green) belt|solutions architect|series \d+)\b",
+    re.IGNORECASE,
+)
+_FIGURE_RE = re.compile(r"[$£€]\s*\d|\d\s*%|\b\d+\s*\+|\b\d+(?:k|m|mm|bn)\b|\bteam of\b", re.IGNORECASE)
+_LICENSE_WORDS = {"license", "licensed", "licensure", "licence", "certification", "certified", "certificate", "active", "current", "valid", "state"}
+
+
+def is_checkable(text: str) -> bool:
+    """A degree, license, number of years or figure: an employer checks it, so nobody signs it off."""
+    return any(r.search(text) for r in (_DEGREE_OR_YEARS_RE, _LICENSE_RE, _FIGURE_RE))
+
+
+def states_license(name: str, text: str) -> bool:
+    """`text` names this very license or certificate. Degrees and years are never settled this way."""
+    if _DEGREE_OR_YEARS_RE.search(name) or _FIGURE_RE.search(name):
+        return False
+    words = [set(re.findall(r"[a-z0-9+#]+", t.lower())) for t in (name, text)]
+    wanted = words[0] - _LICENSE_WORDS - _FILLER - _WINDOW_ENDS
+    return bool(wanted) and wanted <= words[1]
+
+
+# Words that add little to a skill's name: "Long-Term Care" is shown by "24 long-term residents".
+# Anything else missing from the proof is the point of the name: "Google Analytics" is not "Google Sheets".
+_GENERIC_ROOTS = {
+    w[:5] for w in (
+        "care", "nursing", "support", "administration", "operations", "coordination", "planning", "education", "training", "service",
+        "services", "software", "systems", "processing", "handling", "development", "leadership", "communication", "collaboration",
+        "setup", "relations", "maintenance", "oversight",
+    )
+}
+
+
 def _roots(text: str) -> set:
     words = re.findall(r"[a-z0-9+#]+", text.lower())
     return {w[:5] for w in words if len(w) > 2 and w not in _FILLER | _WINDOW_ENDS | {"skills", "management", "experience"}}
 
 
-def proven_by_quote(proof: dict, material: str) -> list:
+def about(skill: str, text: str) -> bool:
+    """`text` is about this skill, not only about something that shares a word with it."""
+    wanted, there = _roots(skill), _roots(text)
+    return bool((wanted & there) - _GENERIC_ROOTS) and wanted - there <= _GENERIC_ROOTS
+
+
+def _could_be_a_twin(skill: str, quote: str, tools: list) -> bool:
+    """A product the quote doesn't name: "Google Analytics" for "Google Sheets", or a tool this
+    posting lists. A one-word name is treated as a product, since that is what most are."""
+    words = re.findall(r"[a-z0-9+#]+", skill.lower())
+    listed = any((_roots(skill) & _roots(tool)) - _GENERIC_ROOTS for tool in tools)
+    return listed or len(words) < 2 or words[0] in re.findall(r"[a-z0-9+#]+", quote.lower())
+
+
+def proven_by_quote(proof: dict, material: str, tools: list | tuple = ()) -> list:
     """Skills the draft backed with the candidate's own words. The quote has to be theirs to the
-    letter and be about the skill, so a near-twin tool can't be proven with the one they used."""
+    letter. An ordinary skill may be said in other words ("Trained new assistants" is Staff Training);
+    a product or a certificate has to be named."""
     said = " ".join(re.findall(r"[a-z0-9+#]+", _NEGATED_RE.sub(" ", material).lower()))
     return [
         skill for skill, quote in proof.items()
-        if (words := " ".join(re.findall(r"[a-z0-9+#]+", quote.lower()))) and f" {words} " in f" {said} " and _roots(skill) & _roots(quote)
+        if " " in (words := " ".join(re.findall(r"[a-z0-9+#]+", quote.lower()))) and f" {words} " in f" {said} "
+        and not is_checkable(skill) and (about(skill, quote) or not _could_be_a_twin(skill, quote, tools))
     ]
 
 

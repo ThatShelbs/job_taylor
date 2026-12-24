@@ -45,10 +45,9 @@ export function SignedOff() {
                 <div key={i.n} className="flex items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1 text-sm">
                     <div className="font-medium">{i.skill}</div>
-                    {i.line && (
+                    {(i.line || i.employer !== "general") && (
                       <p className="mt-0.5 text-muted-foreground">
-                        {i.line}
-                        {i.employer !== "general" && ` (${i.employer})`}
+                        {[i.line.replace(`${i.skill}: `, ""), i.employer !== "general" && i.employer].filter(Boolean).join(" · ")}
                       </p>
                     )}
                   </div>

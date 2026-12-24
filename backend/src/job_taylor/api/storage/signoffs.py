@@ -14,7 +14,7 @@ from .fs import atomic_write_text
 class SignOff(BaseModel):
     term: str = ""
     skill: str
-    kind: str = "hard"  # hard | soft
+    kind: str = "hard"  # hard | soft | detail
     status: str  # yes | no
     line: str = ""
     employer: str = "general"
@@ -39,15 +39,20 @@ def _write(path: Path, items: list[SignOff], next_number: int) -> None:
     atomic_write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def _key(s: SignOff) -> tuple:
+    """A skill is decided once. A detail belongs to its job: "Team size" is a different number at each."""
+    return s.skill.lower(), s.employer if s.kind == "detail" else ""
+
+
 def save_decisions(path: Path, decisions: list[SignOff]) -> list[SignOff]:
     """Add these decisions. A newer answer about the same skill replaces the older one; a changed line
     gets a new number, because an earlier resume may cite the old wording."""
-    items, number = {i.skill.lower(): i for i in read_signoffs(path)}, _next_number(path)
+    items, number = {_key(i): i for i in read_signoffs(path)}, _next_number(path)
     for d in decisions:
-        old = items.get(d.skill.lower())
+        old = items.get(_key(d))
         if old and (old.status, old.line, old.employer) == (d.status, d.line, d.employer):
             continue
-        items[d.skill.lower()] = d.model_copy(update={"n": number})
+        items[_key(d)] = d.model_copy(update={"n": number})
         number += 1
     _write(path, list(items.values()), number)
     return list(items.values())

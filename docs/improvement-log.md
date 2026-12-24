@@ -50,6 +50,21 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
   before today's work: the new one won all four, 22 to 30 before and 38 to 50 after. The answers to the
   detail questions were made up for the test.
 
+### 11. An outside review, and experience first (2026-12-23)
+
+- **Seen:** an independent review of cycles 8 to 10 found ten real problems. The worst: any fact id "proved" a
+  certificate; a yes also approved the posting's own term, which nobody had been shown; a tool tied to one
+  job could still appear at another; a tool name was cut out of the middle of a sentence; and two answers with the
+  same label overwrote each other.
+- **Changed:** all ten are fixed, each with tests. Certificates, degrees, years and figures can't be signed off, in
+  the app or the API. Products must be named; ordinary skills may be shown in other words.
+- **Also:** the default template put a degree above 11 years of work, against our own research notes.
+  Experience now comes first. The check-in opens with the quick taps and asks two longer
+  questions instead of four. Questions are about the person's own workplace ("Have you written how-to
+  guides for staff or patients?"), and ask for the product names their material leaves out.
+- **Proof:** real runs for the analyst, the nurse and the administrator after the fixes. `test_signoffs.py`,
+  `test_skill_evidence.py`, `test_headline.py`, `test_guards.py`.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

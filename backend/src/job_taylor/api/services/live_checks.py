@@ -34,7 +34,7 @@ def _number_issues(text: str, allowed_digits: set, against: str) -> list[dict]:
     return issues
 
 
-def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list) -> dict:
+def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list, declined: set | None = None) -> dict:
     source_digits = {_digits(n) for n in NUMBER_RE.findall(source_text)} if source_text else None
     evidence = "\n".join([source_text, fact_evidence(fact_bank), *(result.get("proven_skills") or [])])
     companies = [job.get("company", "") for job in result.get("experience", [])]
@@ -100,7 +100,10 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
 
     for i, skill in enumerate(result.get("skills", [])):
         issues = [x for x in common(skill) if x["kind"] == "deny"]
-        if source_text and not skill_supported(skill, evidence):
+        if skill.lower() in (declined or set()):
+            issues.append({"kind": "unverified", "severity": "warning",
+                           "message": "You asked to keep this off. Tap the check mark if you changed your mind, or remove it."})
+        elif source_text and not skill_supported(skill, evidence):
             issues.append({"kind": "unverified", "severity": "warning",
                            "message": "Not in your material yet. Tap the check mark if you have it, or remove it."})
         if issues:

@@ -8,7 +8,7 @@ from statistics import pstdev
 
 from .roles import role_labels
 from .runtime import warn
-from .skill_evidence import skill_supported
+from .skill_evidence import about, skill_supported
 
 _ZERO_WIDTH_RE = re.compile("[​‌‍⁠﻿­]")
 _QUOTE_MAP = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', " ": " "})
@@ -137,10 +137,14 @@ _LEVELS = {
 _CREDENTIAL_RE = re.compile(r"\b(?:mba|ph\.?d|cpa|pmp|cfa|esq|m\.?d|rn|certified|licensed)\b", re.IGNORECASE)
 
 
-def checked_headline(headline: str, titles: list, source_text: str, proven: list | None = None) -> str:
+# What is left of "Customer Onboarding & Support" once its first half goes.
+_HALF_A_NAME = {"support", "management", "operations", "service", "services", "training", "leadership", "planning", "development", "strategy"}
+
+
+def checked_headline(headline: str, titles: list, source_text: str, proven: list | None = None, spare: list | None = None, declined: set | None = None) -> str:
     """The line under the name, or "" when it claims a level, a credential or a figure the
     candidate's own titles and material don't have. A plain headline isn't worth a wrong one.
-    Specialties the app would still ask about are taken out."""
+    Specialties the app would still ask about give way to `spare` ones it wouldn't."""
     headline = headline.strip().strip('"').rstrip(".")
     if not headline or len(headline) > 110:
         return ""
@@ -153,12 +157,21 @@ def checked_headline(headline: str, titles: list, source_text: str, proven: list
     if credentials or set(re.findall(r"\d+", headline)) - set(re.findall(r"\d+", source_text)):
         warn(f"left the headline off: '{headline}' has a credential or number that isn't in your materials.")
         return ""
-    role, bar, rest = headline.partition(" | ")
-    if bar and proven is not None:
+    if proven is not None:
+        role, _, rest = headline.partition(" | ")
         evidence = "\n".join([source_text, *proven])
-        kept = [s for s in re.split(r"\s*(?:,|&|\band\b)\s*", rest) if s and skill_supported(s, evidence)]
-        rest = " & ".join([", ".join(kept[:-1]), kept[-1]] if len(kept) > 1 else kept)
-    return f"{role} | {rest}" if rest else role
+        title, *tail = re.split(r",\s+|\s+and\s+|\s+&\s+", role)
+        if any(not about(s, held) and not skill_supported(s, evidence) for s in tail):
+            role = title  # "Data Analyst, Kubernetes": the title they hold, not a skill hung on it
+        no = declined or set()
+        parts = [s for s in re.split(r",\s+|\s+(?:and|&|\|)\s+", rest) if s]
+        kept = [s for s in parts if skill_supported(s, evidence) and s.lower() not in _HALF_A_NAME | no]
+        if len(kept) < len(parts):
+            kept = list(dict.fromkeys([*kept, *(s for s in spare or [] if " " in s and s.lower() not in no)]))[: max(2, len(kept))]
+        if kept != parts:
+            rest = " & ".join([", ".join(kept[:-1]), kept[-1]] if len(kept) > 1 else kept)
+        return f"{role} | {rest}" if rest else role
+    return headline
 
 
 OLD_ROLE_YEARS = 12

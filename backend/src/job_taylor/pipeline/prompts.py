@@ -38,7 +38,8 @@ The summary as one paragraph.
 ## Skill proof
 - Complaint Resolution: "resolve complaints"
 
-Skill proof has one line for each listed skill whose name is not written in the material: the skill, \
+Skill proof has one line for each listed skill and each headline specialty whose name is not \
+written in the material: the skill, \
 then the candidate's own words that show it, copied exactly from one line, 2 to 10 words. Leave \
 out skills the material names. A tool, product or certificate it never names has no proof, so don't \
 list it.

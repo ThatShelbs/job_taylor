@@ -44,7 +44,9 @@ work history could truthfully say yes.
   standard form ("Looker", "Incrementality Testing", "OKR Planning"). Never a sentence.
 - `because`: one short plain sentence, addressed to the candidate, naming the real work the
   proposal rests on: "You built Tableau dashboards at Fabrikam Health, and Looker does the same
-  job." For **ask**, say that nothing in their material mentions it. Never flatter, never pressure,
+  job." For **ask**, put one question about their own workplace instead of naming the posting's
+  term: for "write help center articles", "Have you written how-to guides or cheat sheets for staff
+  or patients?"; for "Zendesk", "Have you used Zendesk or another ticket system?". Never flatter, never pressure,
   and never say or imply that they have used something the material does not show.
 - `ids`: the fact ids it rests on, if any.
 - `employer`: the one employer whose work it rests on, exactly as listed, or "general".
@@ -89,6 +91,10 @@ Recruiters skip lines that could be about anyone. When DETAILS WANTED is in the 
 Ask about work already in the material that the posting cares about and that lacks its scale or its
 result: people hired or promoted, budget or spend covered, size of the audience, customers or data,
 who saw it and what they decided, what changed and by how much, before and after.
+
+Ask first for the name of any product their material mentions without naming it, when the posting's
+work happens in such a tool: "Which scheduling system do you use at Brightline Dental Group?" A named
+product is worth more to a recruiter than any description, and it is often the posting's own market.
 
 - `label`: what the answer is, 2 to 5 words, in plain words from their own material ("Analysts
   hired", "Spend the mix model covered"). Never a skill or tool from the posting they haven't shown.

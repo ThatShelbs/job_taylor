@@ -17,6 +17,7 @@ from .guards import (
 )
 from .roles import role_labels
 from .runtime import PROGRESS_MARKERS, WARNINGS, warn
+from .signoffs import warn_declined
 from .skill_lists import consistent_skill_groups
 
 RESULT_SCHEMA = 1
@@ -134,6 +135,8 @@ def revalidate_result(result: dict, ctx: dict) -> None:
             if source_text:
                 warn_unsupported_numbers(text, f"a bullet under {company}", source_text)
     warn_analogy_phrasing(bullets_by_company)
+    kept_text = [result["headline"], result["summary"], *(b for bs in bullets_by_company.values() for b in bs), *result["skills"]]
+    warn_declined(kept_text, ctx.get("signoffs") or [])
     if source_text:
         warn_unverified_skills(result["skills"], "\n".join([source_text, fact_evidence(bank), *(result.get("proven_skills") or [])]))
         for i, p in enumerate(result.get("cover_letter") or [], 1):

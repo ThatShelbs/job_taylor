@@ -15,7 +15,7 @@ from ..pipeline.guards import load_deny_patterns
 from ..pipeline.parsing import parse_prior_resume
 from ..pipeline.render.templates import resolve_style, spec_to_dict
 from ..pipeline.roles import unique_companies
-from ..pipeline.signoffs import load_signoffs, merge_into_bank, signoff_text
+from ..pipeline.signoffs import declined_names, load_signoffs, merge_into_bank, signoff_text
 from ..pipeline.sources import read_docx_text
 from .services.claude_status import ClaudeStatus
 from .services.jobs import JobManager
@@ -98,7 +98,7 @@ class AppContext:
             except SystemExit:
                 deny = []
             cache["ctx_key"] = key
-            cache["ctx"] = {"source_text": text, "fact_bank": bank, "deny": deny}
+            cache["ctx"] = {"source_text": text, "fact_bank": bank, "declined": declined_names(signed), "deny": deny}
         return cache["ctx"]
 
     def invalidate_sources(self) -> None:

@@ -44,8 +44,8 @@ from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_b
 from .result import RESULT_SCHEMA, report_deny_violations
 from .roles import drop_other_role_work, employer_of, fact_roles, role_labels, unique_companies
 from .runtime import stage, warn
-from .signoffs import declined_names, keep_out_of_bullets, signoff_block
-from .skill_evidence import proven_by_quote
+from .signoffs import apply_signed, declined_names, keep_out_of_bullets, own_facts, signoff_block, warn_declined, warn_unplaced
+from .skill_evidence import proven_by_quote, skill_supported
 from .skill_lists import build_skill_groups, merge_and_sort_skills
 from .tailoring import tailor_content
 from .voice_pass import apply_voice_pass
@@ -113,10 +113,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         analysis = analyze_posting(job_text, args.model, args.effort)
         if analysis:
             requirements = build_requirement_map(analysis, ctx["source_text"], fact_bank, ctx["profile_skills"])
+            apply_signed(requirements, signoffs)
             extra = priorities_block(analysis, requirements)
-            signed = signoff_block(signoffs, fact_bank, [r["term"].lower() for r in requirements])
-            if signed:
-                extra += "\n\n" + signed
             # Runs beside the drafting call, so looking for close matches adds no wait.
             matching = matcher.submit(
                 match_requirements, requirements, signoffs, f"PROFILE:\n{ctx['profile_text']}\n\nPRIOR RESUME:\n{resume_text}",
@@ -129,6 +127,8 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
                 f"{states.count('adjacent')} related, {states.count('gap')} gaps."
             )
     notes = ("\n\n").join(x for x in (_read_extra_context(args), _read_posting_insights(args)) if x)
+    signed = signoff_block(signoffs, fact_bank, [r["term"].lower() for r in requirements] if requirements else None)
+    notes = "\n\n".join(x for x in (signed, notes) if x)
     if notes:
         extra = f"{extra}\n\n{notes}" if extra else notes
     style = as_options(getattr(args, "style", None) or args.template)
@@ -190,7 +190,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     bullets_by_company = strip_cross_employer_mentions(bullets_by_company, employers)
     bullets_by_company = drop_other_role_work(bullets_by_company, jobs)
     bullets_by_company = {c: [_tidy(b) for b in bs] for c, bs in bullets_by_company.items()}
-    material = "\n".join([ctx["profile_text"], resume_text, *(f["text"] for f in (fact_bank or {}).values())])
+    material = "\n".join([ctx["profile_text"], resume_text, *own_facts(fact_bank)])
     trimmed = keep_out_of_bullets(bullets_by_company, signoffs, material)
     citations.update({
         (c, new): citations[(c, old)]
@@ -217,10 +217,12 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     skills = [normalize_text(s) for s in merge_and_sort_skills(tailored["skills"] + forgotten, profile_skills, job_text)]
     facts_and_answers = "\n".join([fact_evidence(fact_bank), _own_words(args)])
     proven = [r["skill"] for r in requirements if r["status"] == "covered" and r.get("skill")]
-    proven += proven_by_quote(tailored.get("skill_proof") or {}, ctx["source_text"] + "\n" + facts_and_answers)
+    quoted = proven_by_quote(tailored.get("skill_proof") or {}, ctx["source_text"] + "\n" + facts_and_answers, [r["term"] for r in requirements if r.get("tool")])
+    proven += quoted
     evidence = "\n".join([facts_and_answers, *proven])
     headline = checked_headline(
-        _tidy(tailored.get("headline") or ""), [j["title"] for j in jobs], ctx["source_text"] + "\n" + facts_and_answers, proven
+        _tidy(tailored.get("headline") or ""), [j["title"] for j in jobs], ctx["source_text"] + "\n" + facts_and_answers, proven, quoted,
+        declined_names(signoffs),
     )
     # A skill the draft reached for and nothing backs is a question for the candidate, not a silent cut.
     proposals += unbacked_as_asks(skills, ctx["source_text"] + "\n" + evidence, proposals, deny_patterns)
@@ -231,6 +233,9 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         skills = apply_acronym_pairs(skills, analysis["acronym_pairs"], job_text)
         warn_unsupported_title(summary, analysis["target_title"], ctx["source_text"])
     skill_groups = build_skill_groups(skills, tailored["draft"])
+    warn_unplaced(signoffs, unique_companies(jobs))
+    warn_declined([headline, summary, *(b for bs in bullets_by_company.values() for b in bs)], signoffs)
+    own_evidence = ctx["source_text"] + "\n" + fact_evidence(fact_bank)
 
     source_text = ctx["source_text"] + "\n" + _own_words(args)
     warn_unsupported_numbers(summary, "the summary", source_text)
@@ -317,8 +322,9 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         "skill_groups": skill_groups,
         "extra_sections": extra_sections,
         "requirements": requirement_audit,
-        "signoffs": asks(proposals, signoffs),
-        "proven_skills": sorted(set(proven) & set(skills)),
+        "signoffs": asks(proposals, signoffs, skills),
+        # The ones a later check can't work out from the material alone.
+        "proven_skills": [s for s in skills if not skill_supported(s, own_evidence)],
         "cover_letter": [{"text": t, "ids": ids} for t, ids in cover_letter] if cover_letter else None,
         "coverage": {"covered": covered, "missing": missing},
         "page_count": None,

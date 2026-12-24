@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from job_taylor.pipeline.factbank import snap_employer
 from job_taylor.pipeline.guards import load_deny_patterns, remove_em_dashes
+from job_taylor.pipeline.skill_evidence import is_checkable
 
 from ..context import Ctx
 from ..schemas import SignOffsBody
@@ -35,6 +36,8 @@ def save_signoffs(ctx: Ctx, body: SignOffsBody):
             continue
         if d.status == "yes" and (hit := next((p for p in deny for t in (skill, line) if t and p.search(t)), None)):
             raise HTTPException(422, f"“{skill}” matches your never-claim list ({hit.pattern}). Change the wording, or edit that list under Evidence.")
+        if d.status == "yes" and d.kind != "detail" and is_checkable(skill):
+            raise HTTPException(422, f"Employers check things like “{skill}”, so it can't be signed off here. If you have it, add it to your profile.")
         if d.kind == "detail" and d.status == "yes":
             if not line:
                 continue  # an empty answer is no answer

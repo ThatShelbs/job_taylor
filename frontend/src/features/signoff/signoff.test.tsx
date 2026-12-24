@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it } from "vitest";
 import type { RequirementAudit, SignOff, SignOffAsk } from "@/lib/api/types";
-import { approvedCount, backing, openAsks, startingAnswers, toDecisions, type Answers } from "./signoff";
+import { approvedCount, backing, openAsks, startingAnswers, toDecisions, withDetail, type Answers } from "./signoff";
 import { SignOffList } from "./SignOffList";
 
 const ask = (skill: string, match: SignOffAsk["match"], line = "", employer = "general") =>
@@ -43,6 +43,20 @@ it("yes to all takes the close ones and leaves the open questions to be asked", 
   await userEvent.click(screen.getByRole("button", { name: "Yes to all" }));
   expect(approvedCount(latest)).toBe(3);
   expect(latest.Jira).toBeUndefined();
+});
+
+it("cleared wording lists the skill without tying it to the job", async () => {
+  render(<Harness />);
+  await pick("Attribution", "Yes");
+  await userEvent.clear(screen.getByRole("textbox"));
+  expect(toDecisions(ASKS, latest)[1]).toMatchObject({ skill: "Attribution", status: "yes", line: "", employer: "general" });
+});
+
+it("the same question about two jobs keeps two answers", () => {
+  const asks = ["Acme", "Borealis"].map((e) => ask("Team size", "detail", "", e));
+  const answers = withDetail(withDetail({}, asks[0], "7"), asks[1], "3");
+  expect(toDecisions(asks, answers).map((d) => [d.employer, d.line])).toEqual([["Acme", "7"], ["Borealis", "3"]]);
+  expect(openAsks(asks, [{ skill: "Team size", kind: "detail", employer: "Acme" } as SignOff])).toEqual([asks[1]]);
 });
 
 it("a detail is saved only when it has an answer", async () => {

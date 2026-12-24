@@ -79,7 +79,19 @@ def test_their_own_words_prove_a_skill_they_never_named():
     proof = {
         "Complaint Resolution": "resolve complaints", "Medical-Surgical Nursing": "Registered Nurse, Medical-Surgical",
         "Phone Support": "answered 60 calls",  # not in the material
+        "Billing Support": "Handle patient billing questions",
         "Zendesk": "resolve complaints",  # theirs, but not about the skill
         "Python": "experience with Python",  # they said they don't have it
     }
-    assert proven_by_quote(proof, said) == ["Complaint Resolution", "Medical-Surgical Nursing"]
+    assert proven_by_quote(proof, said) == ["Complaint Resolution", "Medical-Surgical Nursing", "Billing Support"]
+
+
+def test_a_near_twin_or_a_certificate_is_not_proven_by_a_shared_word():
+    said = "Kept donor lists in Google Sheets. Supported project managers."
+    assert proven_by_quote({"Google Analytics": "Google Sheets", "Project Management Professional (PMP)": "project managers"}, said) == []
+
+
+def test_an_ordinary_skill_may_be_said_in_other_words_but_a_listed_tool_may_not():
+    said = "Trained new nursing assistants. Automated power reports."
+    assert proven_by_quote({"Staff Training": "Trained new nursing assistants"}, said) == ["Staff Training"]
+    assert proven_by_quote({"Zendesk Guide": "Trained new nursing assistants"}, said, ["Zendesk"]) == []

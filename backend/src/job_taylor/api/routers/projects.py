@@ -117,7 +117,7 @@ def put_result(ctx: Ctx, pid: str, result: dict = Body(...)):
 def lint_project(ctx: Ctx, pid: str, result: dict = Body(...)):
     ctx.store.get(pid)
     sources = ctx.source_context()
-    return live_checks.lint_result(result, sources["source_text"], sources["fact_bank"], sources["deny"])
+    return live_checks.lint_result(result, sources["source_text"], sources["fact_bank"], sources["deny"], sources["declined"])
 
 
 @router.get("/{pid}/facts")

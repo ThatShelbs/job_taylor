@@ -73,6 +73,9 @@ def test_drop_unverified_skills_drops_soft_skills_without_any_leadership_evidenc
      "Office administrator who runs 3 locations."),
     ("Built a churn model that cut churn 12%. Let me rephrase that.", "Built a churn model that cut churn 12%."),
     ("Wrote the final version of the safety manual.", "Wrote the final version of the safety manual."),
+    ("Administers medication as instructed and charts in Epic. Calm with families.", "Administers medication as instructed and charts in Epic. Calm with families."),
+    ("Led the safety program. No shortcuts allowed on site. Cut incidents 30%.", "Led the safety program. No shortcuts allowed on site. Cut incidents 30%."),
+    ("Led the claims team. Correction: removed the number. [F001]", "Led the claims team. [F001]"),
     ("Led corrections for 3 county facilities.", "Led corrections for 3 county facilities."),
 ])
 def test_a_drafting_note_never_reaches_the_resume(text, kept):

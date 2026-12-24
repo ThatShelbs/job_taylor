@@ -128,8 +128,8 @@ def drop_unverified_skills(skills: list, source_text: str, extra_evidence: str =
 
 
 _SELF_TALK_RE = re.compile(
-    r"\bcorrection:|\b(?:final|revised|corrected|rewritten|updated) (?:summary|version|bullet|headline|draft|line)(?=:| (?:below|follows|is)\b)|\bscratch that\b|"
-    r"\blet me (?:re|fix|correct|try)|\b(?:not|no) [\"']?\w+[\"']? allowed\b|\bper the (?:rules|instructions)\b|\bas instructed\b|"
+    r"^correction:|\b(?:final|revised|corrected|rewritten|updated) (?:summary|version|bullet|headline|draft|line)(?=:| (?:below|follows|is)\b)|\bscratch that\b|"
+    r"\blet me (?:re|fix|correct|try)|\bno [\"“']\w+[\"”'] allowed\b|"
     r"\b(?:word|sentence) count\b|^here(?:'s| is) the\b",
     re.IGNORECASE,
 )
@@ -138,7 +138,8 @@ _SELF_TALK_RE = re.compile(
 def drop_self_talk(text: str) -> str:
     """A draft that corrects itself in mid-line ("Correction: ... Final summary below. ...") keeps
     only the finished try: what follows the last note to itself, or what came before the first."""
-    sentences = re.split(r"(?<=[.!?:])\s+", text.strip())
+    cited = re.search(r"\s*\[[^\]]*\]\s*$", text)
+    sentences = re.split(r"(?<=[.!?:])\s+", (text[: cited.start()] if cited else text).strip())
     notes = [i for i, s in enumerate(sentences) if _SELF_TALK_RE.search(s)]
     if not notes:
         return text
@@ -147,7 +148,7 @@ def drop_self_talk(text: str) -> str:
     if not kept:
         return text
     warn(f"removed a drafting note from the text, please read it once: {kept[:80]}...")
-    return kept
+    return kept + (cited.group().rstrip() if cited else "")
 
 
 ANALOGY_RE = re.compile(

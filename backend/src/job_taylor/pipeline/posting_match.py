@@ -13,26 +13,19 @@ from .factbank import format_fact_bank
 from .guards import NUMBER_RE, company_keywords, remove_em_dashes
 from .prompts import load_skill
 from .runtime import warn
-from .signoffs import declined_names
-from .skill_evidence import is_soft_skill, skill_supported
+from .signoffs import approved, declined_names
+from .skill_evidence import about, is_checkable, is_soft_skill, skill_supported, states_license
 
 ITEMS_PER_CALL, MAX_CALLS = 12, 2
 MAX_DETAILS = 5
 MAX_ASKS = 24  # everything in one sitting beats a second round of questions
-# Settled by a background check or a certificate, never by a judgment call.
-CHECKABLE_RE = re.compile(
-    r"\b(degree|bachelor\w*|master['’]?s|b\.?s\.?c?|m\.?s\.?c|mba|ph\.?d|doctorate|diploma|certifi\w+|licen[sc]\w*|"
-    r"clearance|citizen\w*|work authori[sz]ation|visa|pmp|cspo|csm|cpa|cfa|cissp|shrm\w*|"
-    r"\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?))\b",
-    re.IGNORECASE,
-)
 _ORDER = {"detail": 0, "basic": 1, "close": 2, "ask": 3}
 _TIERS = {"must": 0, "tool": 1, "competency": 2, "nice": 3}
 
 
 def open_requirements(requirements: list, signoffs: list) -> list:
-    """The ones worth matching: not already backed and not declined."""
-    no = declined_names(signoffs)
+    """The ones worth matching: not already backed, and not already answered."""
+    no = declined_names(signoffs) | {str(s.get("term") or "").lower() for s in approved(signoffs)}
     return [
         r for r in requirements
         if r["status"] != "covered" and r["term"].lower() not in no
@@ -56,7 +49,7 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
     "shown" only with proof. None when there is nothing to propose."""
     match = str(item.get("match") or "").lower()
     skill = _clean(item.get("skill"), 60) or req["term"]
-    checkable = CHECKABLE_RE.search(skill) or CHECKABLE_RE.search(req["term"])
+    checkable = is_checkable(skill) or is_checkable(req["term"])
     if match not in ("shown", "basic", "close", "ask") or (checkable and match != "shown"):
         return None
     ids = [i for i in map(str, item.get("ids") or []) if i in bank and bank[i]["employer"] != "unassigned"][:4]
@@ -69,18 +62,24 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
             line = ""
     if any(p.search(t) for p in deny for t in (skill, line) if t):
         return None
-    if match == "shown":
-        quote = _squash(str(item.get("quote") or ""))
-        proven = bool(ids) or (len(quote) >= 6 and quote in _squash(source_text))
-        if not proven or (req.get("tool") and not skill_supported(skill, source_text)):
-            if checkable:
-                return None  # a licence is on the page or it isn't
+    because = _clean(item.get("because"), 220)
+    if not checkable and not is_soft_skill(skill) and skill_supported(skill, source_text):
+        match = "shown"  # named in their material already, so there is nothing to ask
+    elif match == "shown":
+        quote = str(item.get("quote") or "")
+        real = len(_squash(quote)) >= 6 and _squash(quote) in _squash(source_text)
+        proof = " ".join([*(bank[i]["text"] for i in ids), quote if real else ""]).strip()
+        if checkable:
+            if not proof or not states_license(skill, proof):
+                return None  # a license is on the page or it isn't
+        elif not proof or req.get("tool") or not (req["kind"] == "soft" or about(skill, req["term"]) or about(skill, proof)):
             match = "close"
+            because = because or "Your material comes close to this without saying it outright. Is it yours?"
     if not line:
         employer = "general"  # knowing a tool says nothing about where it was used
     return {
         "term": req["term"], "skill": skill, "kind": req["kind"], "tier": req["tier"], "match": match,
-        "because": _clean(item.get("because"), 220), "ids": ids, "employer": employer, "line": line,
+        "because": because, "ids": ids, "employer": employer, "line": line,
     }
 
 
@@ -139,9 +138,9 @@ def match_requirements(
         if p and p["skill"].lower() not in seen:
             seen.add(p["skill"].lower())
             proposals.append(p)
-    known = {n for s in signoffs for n in (s["skill"].lower(),)}
+    known = {(s["skill"].lower(), s.get("employer")) for s in signoffs if s.get("kind") == "detail"}
     details = [check_detail(d, bank or {}, companies, deny) for _, found in replies for d in found if isinstance(d, dict)]
-    return proposals + [d for d in details if d and d["skill"].lower() not in known][:MAX_DETAILS]
+    return proposals + [d for d in details if d and (d["skill"].lower(), d["employer"]) not in known][:MAX_DETAILS]
 
 
 def unbacked_as_asks(skills: list, evidence: str, proposals: list, deny: list) -> list:
@@ -153,7 +152,7 @@ def unbacked_as_asks(skills: list, evidence: str, proposals: list, deny: list) -
         }
         for s in skills
         if s.lower() not in known and not skill_supported(re.sub(r"\s*\([^)]*\)", "", s), evidence)
-        and not CHECKABLE_RE.search(s) and not any(p.search(s) for p in deny)
+        and not is_checkable(s) and not any(p.search(s) for p in deny)
     ]
 
 
@@ -166,8 +165,11 @@ def apply_shown(requirements: list, proposals: list) -> None:
             r.update(status="covered", ids=p["ids"], skill=p["skill"])
 
 
-def asks(proposals: list, signoffs: list) -> list:
-    """What to put to the candidate, everyday skills first, then by how much the posting wants it."""
-    no = declined_names(signoffs)
-    grey = [p for p in proposals if p["match"] in _ORDER and p["skill"].lower() not in no]
+def asks(proposals: list, signoffs: list, on_resume: list | tuple = ()) -> list:
+    """What to put to the candidate, everyday skills first, then by how much the posting wants it.
+    A skill already on the resume is only worth asking about when there is wording to add."""
+    listed = {s.lower() for s in on_resume}
+    proposals = [p for p in proposals if p.get("line") or p["match"] == "detail" or p["skill"].lower() not in listed]
+    done = declined_names(signoffs) | {s["skill"].lower() for s in approved(signoffs)}
+    grey = [p for p in proposals if p["match"] in _ORDER and (p["match"] == "detail" or p["skill"].lower() not in done)]
     return sorted(grey, key=lambda p: (_ORDER[p["match"]], _TIERS.get(p["tier"], 9)))[:MAX_ASKS]
