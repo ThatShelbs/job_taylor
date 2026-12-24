@@ -8,7 +8,7 @@ from job_taylor.claude_cli import find_claude_cli, invoke_claude, strip_code_fen
 from job_taylor.config import COVER_LETTER_SKILL_PATH
 
 from .factbank import extract_citations, format_fact_bank
-from .guards import remove_em_dashes, warn_unsupported_numbers
+from .guards import drop_self_talk, remove_em_dashes, warn_unsupported_numbers
 from .prompts import load_skill
 from .runtime import warn
 
@@ -65,7 +65,7 @@ def validate_cover_letter(paragraphs: list, bank: dict | None, source_text: str)
     result = []
     for i, paragraph in enumerate(paragraphs, 1):
         text, ids = extract_citations(paragraph)
-        text = remove_em_dashes(text)
+        text = drop_self_talk(remove_em_dashes(text))
         label = f"cover letter paragraph {i}"
         if bank:
             bad = [fid for fid in ids if fid not in bank or bank[fid]["employer"] == "unassigned"]

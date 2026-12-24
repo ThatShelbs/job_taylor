@@ -5,6 +5,9 @@ the user decides in the Design tab which of them to show."""
 
 import re
 
+from .roles import shared_words
+from .runtime import warn
+from .skill_evidence import is_checkable, states_license
 from .sources import paras_and_name
 
 # Heading text (lowercased, trailing colon dropped) -> section key.
@@ -88,7 +91,55 @@ def collect_extra_sections(profile, resume=None) -> list:
     ]
 
 
+def _tells(text: str, other: str, share: float) -> bool:
+    """True when `other` already says what `text` says, figures included."""
+    numbers = set(re.findall(r"\d+", text))
+    return numbers <= set(re.findall(r"\d+", other)) and shared_words(text, other) >= share
+
+
+def without_repeats(sections: list, bullets_by_role: dict, companies: list) -> tuple:
+    """(sections, bullets_by_role) with nothing said twice.
+
+    A profile's Projects list is often work done at an employer ("Contoso: automated weekly
+    reporting") that an Experience bullet already tells; such a line is left out. A line no bullet
+    tells always stays. The other way round, a bullet that is only an award (or certificate) already
+    listed in its own section is dropped."""
+    bullets = [b for bs in bullets_by_role.values() for b in bs]
+    employer = re.compile(rf"^(?:{'|'.join(re.escape(c) for c in companies)})\s*(?:[:,|]|\s[–-]\s)\s*", re.IGNORECASE)
+    kept_sections, listed = [], []
+    for section in sections:
+        items = section["items"]
+        if section["key"] == "projects":
+            own = [employer.sub("", item) if companies else item for item in items]
+            # A short line is a title: it goes only with the detail under it, never by itself.
+            told = [len(line.split()) > 3 and any(_tells(line, b, 0.6) for b in bullets) for line in own]
+            for i in range(len(items) - 2, -1, -1):
+                told[i] = told[i] or (len(own[i].split()) <= 3 and told[i + 1])
+            items = [item for item, gone in zip(items, told) if not gone]
+            if any(told):
+                print(f"  Left {sum(told)} project line(s) out: the Experience section already tells them.")
+        else:
+            listed += items
+        if items:
+            kept_sections.append({**section, "items": items})
+    kept_bullets = {}
+    for role, bs in bullets_by_role.items():
+        fresh = [b for b in bs if not any(_tells(b, item, 0.8) for item in listed)]
+        kept_bullets[role] = fresh or bs
+        for b in bs if fresh else []:
+            if b not in fresh:
+                warn(f"left out a bullet under {role} that only repeats another section: {b[:80]}")
+    return kept_sections, kept_bullets
+
+
 def career_years(jobs: list, this_year: int) -> float | None:
     """Years since the earliest dated role started, for the 1-vs-2-page default."""
     years = [int(y) for job in jobs for y in _YEAR_RE.findall(job.get("dates") or "")]
     return float(this_year - min(years)) if years else None
+
+
+def without_certifications(skills: list, sections: list) -> list:
+    """The skills minus any license or certificate the Certifications section on the page already
+    names: "RN License" beside "Registered Nurse, State of Ohio" reads as padding."""
+    named = [i for s in sections if s["key"] == "certifications" for i in s["items"]]
+    return [s for s in skills if not (is_checkable(s) and any(states_license(s, i) for i in named))]

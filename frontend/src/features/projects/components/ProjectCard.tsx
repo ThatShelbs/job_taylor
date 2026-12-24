@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { ArrowRight, Copy, Loader2, MoreHorizontal, RefreshCcw, Trash2 } from "lucide-react";
+import { Copy, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Monogram } from "@/components/shared/Monogram";
-import { OUTCOME_STAGES, OutcomeBadge, STATUS_META, StatusBadge } from "@/components/shared/status";
+import { StatusBadge } from "@/components/shared/status";
 import { AlertDialog, AlertDialogContent } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Tooltip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api/client";
 import { keys } from "@/lib/api/queries";
-import type { Project, ProjectStatus } from "@/lib/api/types";
+import type { Project } from "@/lib/api/types";
 import { ROUTES } from "@/lib/routes";
-import { cn, relativeTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
+import { cardLine, currentStage, STAGES } from "../cardStatus";
+
+const INPUT_NAMES: Record<string, string> = { profile: "profile", resume: "base resume", fact_bank: "evidence" };
+const LIST = new Intl.ListFormat("en");
 
 export function ProjectCard({ project: p }: { project: Project }) {
   const navigate = useNavigate();
@@ -24,13 +28,8 @@ export function ProjectCard({ project: p }: { project: Project }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: keys.projects });
 
-  const setStatus = useMutation({
-    mutationFn: (status: ProjectStatus) => api.patch(`/api/projects/${p.id}`, { status }),
-    onSuccess: refresh,
-    onError: (e) => toast.error((e as Error).message),
-  });
-  const setOutcome = useMutation({
-    mutationFn: (outcome_stage: number) => api.patch(`/api/projects/${p.id}`, { outcome_stage }),
+  const setStage = useMutation({
+    mutationFn: (key: string) => api.patch(`/api/projects/${p.id}`, STAGES.find((s) => s.key === key)!.patch),
     onSuccess: refresh,
     onError: (e) => toast.error((e as Error).message),
   });
@@ -62,14 +61,16 @@ export function ProjectCard({ project: p }: { project: Project }) {
     onError: (e) => toast.error((e as Error).message),
   });
 
-  const generated = p.last_generate?.ok ? p.last_generate.when : null;
+  const line = cardLine(p);
+  // Once it is sent, a resume that predates an edit is history, not something to fix.
+  const outdated = p.status === "draft" && p.has_result && !p.active_job && p.inputs_changed.length > 0;
   return (
     <motion.div layout initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
       <Card
         role="link"
         tabIndex={0}
         onClick={() => navigate(ROUTES.project(p.id))}
-        onKeyDown={(e) => e.key === "Enter" && navigate(ROUTES.project(p.id))}
+        onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && navigate(ROUTES.project(p.id))}
         className="group flex h-full cursor-pointer flex-col p-4 transition-all hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex items-start gap-3">
@@ -86,22 +87,12 @@ export function ProjectCard({ project: p }: { project: Project }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Status</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={p.status} onValueChange={(v) => setStatus.mutate(v as ProjectStatus)}>
-                  {(Object.keys(STATUS_META) as ProjectStatus[]).map((s) => (
-                    <DropdownMenuRadioItem key={s} value={s}>
-                      <span className={cn("size-2 rounded-full", STATUS_META[s].dot)} />
-                      {STATUS_META[s].label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Outcome</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={String(p.outcome_stage ?? 0)} onValueChange={(v) => setOutcome.mutate(Number(v))}>
-                  {OUTCOME_STAGES.map((s, i) => (
-                    <DropdownMenuRadioItem key={s.key} value={String(i)}>
+                <DropdownMenuLabel>Where it stands</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={currentStage(p)} onValueChange={(v) => setStage.mutate(v)}>
+                  {STAGES.map((s) => (
+                    <DropdownMenuRadioItem key={s.key} value={s.key}>
                       <span className={cn("size-2 rounded-full", s.dot)} />
-                      {i}. {s.label}
+                      {s.label}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -119,41 +110,27 @@ export function ProjectCard({ project: p }: { project: Project }) {
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <StatusBadge status={p.status} />
-          {p.outcome_stage > 0 && <OutcomeBadge stage={p.outcome_stage} />}
-          <Badge variant="outline" className="capitalize">
-            {p.template}
-          </Badge>
-          {p.cover_letter && <Badge variant="outline">+ cover letter</Badge>}
-          {p.inputs_changed.length > 0 && (
-            <Tooltip content={`Your ${p.inputs_changed.join(", ").replace("_", " ")} changed after this was generated.`}>
-              <Badge variant="warning">
-                <RefreshCcw /> Inputs changed
-              </Badge>
+          {p.cover_letter && <Badge variant="outline">Cover letter</Badge>}
+          {outdated && (
+            <Tooltip content={`Your ${LIST.format(p.inputs_changed.map((k) => INPUT_NAMES[k] ?? k))} changed after this resume was made. Create it again to use the latest.`}>
+              <span className="flex">
+                <Badge variant="warning">Your details changed</Badge>
+              </span>
             </Tooltip>
           )}
         </div>
 
-        <div className="mt-auto flex items-center gap-2 border-t pt-3 text-xs text-muted-foreground" style={{ marginTop: "1rem" }}>
-          {p.active_job ? (
-            <span className="flex items-center gap-1.5 font-medium text-primary">
-              <Loader2 className="size-3.5 animate-spin" /> {p.active_job.kind === "render" ? "Rendering" : "Generating"}...
-            </span>
-          ) : generated ? (
-            <span>Generated {relativeTime(generated)}</span>
-          ) : p.last_generate && !p.last_generate.ok ? (
-            <span className="text-destructive">Last run failed</span>
-          ) : (
-            <span>Not generated yet</span>
-          )}
-          <span className="ml-auto flex items-center gap-1 font-medium text-foreground/80 opacity-0 transition-opacity group-hover:opacity-100">
-            Open <ArrowRight className="size-3.5" />
+        <div className="mt-4 border-t pt-3 text-xs text-muted-foreground">
+          <span className={cn("flex items-center gap-1.5", line.tone === "busy" && "font-medium text-primary", line.tone === "problem" && "text-destructive")}>
+            {line.tone === "busy" && <Loader2 className="size-3.5 animate-spin" />}
+            {line.text}
           </span>
         </div>
       </Card>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent
           title="Move this project to the trash?"
-          description={`"${p.name}" and its resume versions move to projects/_trash. You can restore it from the bottom of this page.`}
+          description={`"${p.name}" and its resume versions move to the trash. You can restore it from the bottom of this page.`}
           confirmLabel="Move to trash"
           destructive
           onConfirm={() => remove.mutate()}

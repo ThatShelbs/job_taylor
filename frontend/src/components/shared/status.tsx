@@ -30,13 +30,3 @@ export const OUTCOME_STAGES = [
   { key: "additional_rounds", label: "Additional rounds", dot: "bg-warning" },
   { key: "offer", label: "Offer made", dot: "bg-success" },
 ] as const;
-
-export function OutcomeBadge({ stage, className }: { stage: number; className?: string }) {
-  const meta = OUTCOME_STAGES[stage] ?? OUTCOME_STAGES[0];
-  return (
-    <Badge variant="outline" className={className}>
-      <span className={cn("size-1.5 rounded-full", meta.dot)} />
-      {meta.label}
-    </Badge>
-  );
-}

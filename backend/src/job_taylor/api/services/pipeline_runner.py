@@ -96,7 +96,8 @@ def start_pipeline(ctx: "AppContext", pid: str, *, render: bool) -> Job:
         extra_context=d / "interview_notes.txt", posting_insights=d / "posting_insights.txt",
     )
     kind = "render" if render else "generate"
-    started = now()
+    started, asked_at = now(), stamp()
+    text_before = file_hash(d / "result.json") if render else ""
 
     def on_success(job: Job) -> None:
         hashes = {}
@@ -104,9 +105,14 @@ def start_pipeline(ctx: "AppContext", pid: str, *, render: bool) -> Job:
             hashes = store.snapshot_inputs(pid, {
                 "profile": ctx.profile_path(), "resume": ctx.resume_path(), "fact_bank": paths.fact_bank_path,
             })
+        # An edit or a design change made while this ran is newer than these files: keep it, and
+        # leave the files marked as behind it.
+        fields = {"rendered_at": asked_at}
+        if render and file_hash(d / "result.json") != text_before:
+            (staging / "result.json").unlink(missing_ok=True)
+        else:
+            fields["result_saved_at"] = asked_at
         store.promote(pid, staging, new_version=not render)
-        done_at = stamp()
-        fields = {"rendered_at": done_at, "result_saved_at": done_at}
         run = {"kind": kind, "when": started, "ok": True, "model": s.model, "effort": s.effort}
         if render:
             fields["last_render"] = run

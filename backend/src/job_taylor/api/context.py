@@ -14,6 +14,8 @@ from ..pipeline.factbank import snap_employer
 from ..pipeline.guards import load_deny_patterns
 from ..pipeline.parsing import parse_prior_resume
 from ..pipeline.render.templates import resolve_style, spec_to_dict
+from ..pipeline.roles import unique_companies
+from ..pipeline.signoffs import declined_names, load_signoffs, merge_into_bank, signoff_text
 from ..pipeline.sources import read_docx_text
 from .services.claude_status import ClaudeStatus
 from .services.jobs import JobManager
@@ -59,7 +61,7 @@ class AppContext:
         if not rp:
             return []
         try:
-            return [j["company"] for j in parse_prior_resume(rp)["jobs"]]
+            return unique_companies(parse_prior_resume(rp)["jobs"])
         except SystemExit:
             return []
 
@@ -70,7 +72,7 @@ class AppContext:
         """Profile+resume text, fact bank, and deny list for the live linter,
         cached until any of those files change."""
         cache, paths = self.cache, self.paths
-        key = (tuple(self.current_hashes().values()), file_hash(paths.deny_path))
+        key = (tuple(self.current_hashes().values()), file_hash(paths.deny_path), file_hash(paths.signoffs_path))
         if cache.get("ctx_key") != key:
             pp, rp = self.profile_path(), self.resume_path()
             text = ""
@@ -81,18 +83,22 @@ class AppContext:
                     text += "\n" + read_docx_text(rp)
             except SystemExit:
                 pass
+            signed = load_signoffs(paths.signoffs_path)
+            if text:
+                text += "\n" + signoff_text(signed)
             bank = None
             if paths.fact_bank_path.exists():
                 bank = {f.id: f.model_dump() for f in facts_mod.read_facts(paths.fact_bank_path)}
                 comps = self.companies()
                 for fact in bank.values():
                     fact["employer"] = snap_employer(fact["employer"], comps) or "unassigned"
+                bank = merge_into_bank(bank, signed, comps)
             try:
                 deny = load_deny_patterns(paths.deny_path)
             except SystemExit:
                 deny = []
             cache["ctx_key"] = key
-            cache["ctx"] = {"source_text": text, "fact_bank": bank, "deny": deny}
+            cache["ctx"] = {"source_text": text, "fact_bank": bank, "declined": declined_names(signed), "deny": deny}
         return cache["ctx"]
 
     def invalidate_sources(self) -> None:
@@ -109,14 +115,17 @@ class AppContext:
         job = self.jobs.latest_for(meta.id)
         changed = []
         if last and last.ok and last.input_hashes:
-            changed = [k for k, v in hashes.items() if last.input_hashes.get(k, "") != v]
+            before = last.input_hashes
+            changed = [k for k, v in hashes.items() if before.get(k, "") != v]
+            if not before.get("fact_bank") and "fact_bank" in changed:
+                changed.remove("fact_bank")  # the first one is drafted by the app from the same details
         return {
             **meta.model_dump(),
             "resolved_style": spec_to_dict(resolve_style(project_style(meta))),
             "has_result": (d / "result.json").exists(),
             "has_pdf": any(f["name"].endswith(".pdf") and f["name"].startswith("out_resume_") for f in outputs),
             "inputs_changed": changed,
-            "outputs_stale": bool(meta.result_saved_at and meta.rendered_at and meta.result_saved_at > meta.rendered_at),
+            "outputs_stale": bool(meta.rendered_at and max(meta.result_saved_at or "", meta.style_saved_at or "") > meta.rendered_at),
             "active_job": job.summary() if job and not job.done else None,
         }
 

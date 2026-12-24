@@ -28,6 +28,7 @@ export function IssueBadge({ issues }: { issues: LintIssue[] | undefined }) {
     >
       <span
         tabIndex={0}
+        data-flagged={sev !== "info" || undefined}
         className={cn(
           "inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium",
           sev === "error" && "bg-destructive/10 text-destructive",

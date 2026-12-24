@@ -192,6 +192,14 @@ def test_a_job_that_hits_its_limit_gets_its_own_hint(tmp_path):
     assert plain.hint == TIMEOUT_HINT
 
 
+def test_a_run_that_dies_silently_does_not_blame_its_last_progress_line(tmp_path):
+    script = tmp_path / "killed.py"
+    script.write_text("import os\nprint('Wrote resume.docx', flush=True)\nprint('::stage pdf', flush=True)\nos._exit(1)\n")
+    job = JobManager().submit("generate", "Test", [str(script)])
+    _wait(job)
+    assert job.status == "failed" and "Wrote" not in job.error and "stopped before it finished" in job.error
+
+
 def test_job_success_waits_for_on_success(tmp_path):
     script = tmp_path / "ok.py"
     script.write_text("print('::stage done')\n")

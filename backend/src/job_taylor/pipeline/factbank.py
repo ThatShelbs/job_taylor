@@ -13,6 +13,15 @@ from .guards import warn_unsupported_numbers
 from .runtime import warn
 
 
+def fact_evidence(fact_bank: dict | None) -> str:
+    """Every usable fact and its tags, one per line, to check skills against."""
+    return "\n".join(
+        "; ".join([str(f.get("text", "")), *map(str, f.get("tags") or [])])
+        for f in (fact_bank or {}).values()
+        if f.get("employer") != "unassigned"
+    )
+
+
 def snap_employer(employer: str, companies: list) -> str | None:
     """Map an employer label onto a parsed company name case/whitespace-
     insensitively, or onto "general"/"unassigned". None if it matches nothing."""
@@ -59,8 +68,10 @@ def load_fact_bank(companies: list, path: Path | None = None) -> dict | None:
     return bank or None
 
 
-def format_fact_bank(bank: dict) -> str:
-    return "\n".join(f"{fid} [{f['employer']}] {f['text']}" for fid, f in bank.items())
+def format_fact_bank(bank: dict, roles: dict | None = None) -> str:
+    """One line per fact, tagged with its employer, or with the exact role when `roles` knows it."""
+    roles = roles or {}
+    return "\n".join(f"{fid} [{roles.get(fid, f['employer'])}] {f['text']}" for fid, f in bank.items())
 
 
 CITATION_RE = re.compile(r"\s*\[\s*(F\d+(?:\s*,\s*F\d+)*)\s*\]\s*\.?\s*$", re.IGNORECASE)
@@ -78,18 +89,25 @@ def split_citation(bullet: str) -> tuple:
     return text, ids
 
 
-def validate_citations(bullets_by_company: dict, bank: dict) -> tuple:
+def validate_citations(
+    bullets_by_company: dict, bank: dict, employers: dict | None = None, roles: dict | None = None
+) -> tuple:
     """Strip citation brackets from every bullet and enforce provenance.
 
     Dropped (hard evidence of fabrication or transplant): a bullet citing an
-    unknown id, an `unassigned` fact, or another employer's fact.
+    unknown id, an `unassigned` fact, another employer's fact, or a fact from a
+    different role at the same employer. `employers` maps a role label to its
+    company and `roles` a fact id to its role (see roles.py); without them every
+    key is a company name.
     Warned (kept for manual review): a bullet with no citation at all, and a
     number in the bullet that doesn't appear in any fact it cites.
 
     Returns (clean bullets_by_company, citations_by_company) where the second
     maps each company to a list of id-lists parallel to its kept bullets."""
     cleaned, citations = {}, {}
+    employers, roles = employers or {}, roles or {}
     for company, bullets in bullets_by_company.items():
+        employer = employers.get(company, company)
         kept, kept_ids = [], []
         for bullet in bullets:
             text, ids = split_citation(bullet)
@@ -100,8 +118,10 @@ def validate_citations(bullets_by_company: dict, bank: dict) -> tuple:
                     problem = f"cites unknown fact {fid}"
                 elif fact["employer"] == "unassigned":
                     problem = f"cites {fid}, which is `unassigned` in the fact bank"
-                elif fact["employer"] not in (company, "general"):
+                elif fact["employer"] not in (employer, "general"):
                     problem = f"cites {fid}, a fact from {fact['employer']}"
+                elif roles.get(fid, company) != company:
+                    problem = f"cites {fid}, work from {roles[fid]}"
                 if problem:
                     break
             if problem:

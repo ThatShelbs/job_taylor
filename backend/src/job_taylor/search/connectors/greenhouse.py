@@ -1,5 +1,7 @@
 """Greenhouse job boards: boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"""
 
+import re
+
 from ..normalize import html_to_text, new_posting, with_pay
 
 NAME = "greenhouse"
@@ -18,21 +20,31 @@ def _pay_from_ranges(job: dict) -> dict:
     return {}
 
 
+def _posting(j: dict, company: str) -> dict:
+    text = html_to_text(j.get("content", ""))
+    p = new_posting(
+        source=NAME, ats=NAME, company=company, title=j.get("title", ""),
+        req_id=str(j.get("requisition_id") or ""), external_id=str(j.get("id", "")),
+        locations=[(j.get("location") or {}).get("name", "")],
+        posted_at=j.get("first_published") or j.get("updated_at"), posted_at_source="ats",
+        url=j.get("absolute_url", ""), apply_url=j.get("absolute_url", ""),
+        description_text=text, **_pay_from_ranges(j),
+    )
+    return with_pay(p, text)
+
+
 def list_jobs(client, route: dict, company: str, queries: list[str]) -> list[dict]:
     data = client.get_json(API.format(token=route["token"]), params={"content": "true", "pay_transparency": "true"})
-    out = []
-    for j in (data or {}).get("jobs", []):
-        text = html_to_text(j.get("content", ""))
-        p = new_posting(
-            source=NAME, ats=NAME, company=company, title=j.get("title", ""),
-            req_id=str(j.get("requisition_id") or ""), external_id=str(j.get("id", "")),
-            locations=[(j.get("location") or {}).get("name", "")],
-            posted_at=j.get("first_published") or j.get("updated_at"), posted_at_source="ats",
-            url=j.get("absolute_url", ""), apply_url=j.get("absolute_url", ""),
-            description_text=text, **_pay_from_ranges(j),
-        )
-        out.append(with_pay(p, text))
-    return out
+    return [_posting(j, company) for j in (data or {}).get("jobs", [])]
+
+
+def fetch_one(client, route: dict, url: str) -> dict | None:
+    """The one posting a link points at, without listing the board."""
+    job_id = re.search(r"gh_jid=(\d+)|/jobs/(\d+)|[?&]token=(\d+)", url)
+    if not job_id:
+        return None
+    data = client.get_json(f"{API.format(token=route['token'])}/{next(filter(None, job_id.groups()))}", params={"pay_transparency": "true"})
+    return _posting(data, data.get("company_name") or "") if data and data.get("title") else None
 
 
 def hydrate(client, route: dict, posting: dict) -> dict:

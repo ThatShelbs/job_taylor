@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
-import type { FactsPayload, GuardrailsPayload, Project, ProjectDetail, ProfilePayload, ResumePayload, Settings, SystemInfo, TrashItem, Version } from "./types";
+import type { FactsPayload, GuardrailsPayload, Project, ProjectDetail, ProfilePayload, ResumePayload, Settings, SignOff, SystemInfo, TrashItem, Version } from "./types";
 
 export const keys = {
   system: ["system"] as const,
@@ -14,6 +14,7 @@ export const keys = {
   resume: ["resume"] as const,
   facts: ["facts"] as const,
   guardrails: ["guardrails"] as const,
+  signoffs: ["signoffs"] as const,
   trash: ["trash"] as const,
 };
 
@@ -46,6 +47,8 @@ export const useResume = () => useQuery({ queryKey: keys.resume, queryFn: () => 
 export const useFacts = () => useQuery({ queryKey: keys.facts, queryFn: () => api.get<FactsPayload>("/api/facts") });
 export const useGuardrails = () =>
   useQuery({ queryKey: keys.guardrails, queryFn: () => api.get<GuardrailsPayload>("/api/guardrails") });
+export const useSignOffs = () =>
+  useQuery({ queryKey: keys.signoffs, queryFn: () => api.get<{ items: SignOff[] }>("/api/signoffs") });
 export const useTrash = () => useQuery({ queryKey: keys.trash, queryFn: () => api.get<TrashItem[]>("/api/trash") });
 
 /** Patch project metadata with an optimistic update of the cached detail + list. */

@@ -21,9 +21,37 @@ const STEP_LIBRARY: Record<string, StepDef> = {
   filtering: { key: "filtering", label: "Sorting the bolts", detail: "Applying level, location, pay and freshness rules" },
   scoring: { key: "scoring", label: "Checking the fit", detail: "Claude reads each posting against your real experience" },
   researching: { key: "researching", label: "Reading up on them", detail: "Sourced notes on each company behind your top results" },
-  verifying: { key: "verifying", label: "Pressing", detail: "Confirming each posting is still live" },
+  verifying: { key: "verifying", label: "Checking they are still open", detail: "Confirming each posting is still live" },
   ranking: { key: "ranking", label: "Laying it out", detail: "Ranking by fit and freshness" },
   pdf: { key: "pdf", label: "Pressing the PDF", detail: "Microsoft Word renders the final PDF" },
+  "waiting for sign-in": { key: "waiting for sign-in", label: "Waiting for you to sign in", detail: "Sign in yourself in the Chrome window. It closes on its own" },
+};
+
+type StepText = Pick<StepDef, "label" | "detail">;
+
+const SEARCH_PREP: StepText = { label: "Taking measurements", detail: "Reading your resume and search preferences" };
+
+/** The library describes tailoring a resume. Jobs that reuse a stage name for other work say what they do instead. */
+const KIND_TEXT: Record<string, Record<string, StepText>> = {
+  ingest: {
+    preparing: { label: "Opening your resume", detail: "Getting the text out of the file" },
+    drafting: { label: "Reading your resume", detail: "Claude copies out each job, school and skill as written" },
+    validating: { label: "Checking every seam", detail: "Comparing each field with the text of your file" },
+  },
+  fact_bank: {
+    preparing: { label: "Taking measurements", detail: "Opening your profile and base resume" },
+    drafting: { label: "Gathering your facts", detail: "Claude lists what your profile and resume say you have done" },
+    validating: { label: "Saving your facts", detail: "Writing them where you can review and edit them" },
+  },
+  interview: {
+    drafting: { label: "Writing your questions", detail: "Claude compares the posting with your experience" },
+    validating: { label: "Saving your questions", detail: "They are ready in a moment" },
+  },
+  job_search: { preparing: SEARCH_PREP },
+  job_search_suggest: { preparing: SEARCH_PREP },
+  job_search_draft: { preparing: { label: "Opening your resume", detail: "Getting ready to draft your search preferences" } },
+  job_search_discover: { preparing: { label: "Getting your list", detail: "Opening your target companies" } },
+  job_search_login: { preparing: { label: "Opening a window", detail: "Starting Chrome at the sign-in page" } },
 };
 
 export function stepsFor(job: Pick<JobSummary, "kind" | "stages_seen">, opts: { coverLetter?: boolean } = {}): StepDef[] {
@@ -36,7 +64,8 @@ export function stepsFor(job: Pick<JobSummary, "kind" | "stages_seen">, opts: { 
     job_search: ["preparing", "ideating", "discovering", "sweeping", "crosswalking", "filtering", "scoring", "verifying", "researching", "ranking"],
     job_search_suggest: ["preparing", "ideating"],
     job_search_draft: ["preparing", "profiling"],
-    job_search_discover: ["discovering"],
+    job_search_discover: ["preparing", "discovering"],
+    job_search_login: ["preparing", "waiting for sign-in"],
   };
   const keys = [...(keysByKind[job.kind] ?? ["preparing"])];
   // A stage the pipeline reported that we didn't predict (e.g. a cover
@@ -47,7 +76,7 @@ export function stepsFor(job: Pick<JobSummary, "kind" | "stages_seen">, opts: { 
       keys.splice(pdfIdx >= 0 ? pdfIdx : keys.length, 0, seen);
     }
   }
-  return keys.map((k) => STEP_LIBRARY[k]);
+  return keys.map((k) => ({ ...STEP_LIBRARY[k], ...KIND_TEXT[job.kind]?.[k] }));
 }
 
 export type StepState = "done" | "active" | "failed" | "pending" | "skipped";

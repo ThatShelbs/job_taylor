@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Wand2 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Callout } from "@/components/shared/Callout";
 import { Button } from "@/components/ui/button";
@@ -10,18 +10,19 @@ import { ListField, NumberField } from "./components/ListField";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { useJobs } from "@/features/jobs/JobCenter";
+import { useActiveJob, useJobs } from "@/features/jobs/JobCenter";
 import { api } from "@/lib/api/client";
 import type { JobSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { jsKeys, usePreferences, useReadiness, useTargets } from "./api";
+import { rebaseForm } from "./discover";
 import { SOURCE_HINTS, SOURCE_LABELS } from "./format";
 import type { AccountStatus, Depth, Preferences, Source } from "./types";
 
-const DEPTHS: { value: Depth; label: string }[] = [
-  { value: "quick", label: "Quick: your companies and a short board sweep (a few minutes)" },
-  { value: "standard", label: "Standard: adds about 30 suggested companies (5 to 8 minutes)" },
-  { value: "deep", label: "Deep: 75 suggested companies, runs 15 to 25 minutes" },
+const DEPTHS: { value: Depth; label: string; hint: string }[] = [
+  { value: "quick", label: "Quick", hint: "Your companies and a short job board sweep. A few minutes." },
+  { value: "standard", label: "Standard", hint: "Adds about 30 suggested companies. 5 to 8 minutes." },
+  { value: "deep", label: "Deep", hint: "Adds about 75 suggested companies. 15 to 25 minutes." },
 ];
 
 function sourceBlocked(s: Source, prefs: Preferences, targetCount: number, accounts: AccountStatus[] | undefined): string | null {
@@ -66,9 +67,13 @@ export default function PreferencesPage() {
   const { track } = useJobs();
   const [form, setForm] = useState<Preferences | null>(null);
 
+  const lastSaved = useRef<Preferences | null>(null);
   useEffect(() => {
-    if (saved && !form) setForm(saved);
-  }, [saved, form]);
+    if (!saved) return;
+    const before = lastSaved.current;
+    lastSaved.current = saved;
+    setForm((f) => (f && before ? rebaseForm(f, before, saved) : saved));
+  }, [saved]);
 
   const dirty = !!form && !!saved && JSON.stringify(form) !== JSON.stringify(saved);
   const set = <K extends keyof Preferences>(k: K, v: Preferences[K]) => setForm((f) => (f ? { ...f, [k]: v } : f));
@@ -88,26 +93,21 @@ export default function PreferencesPage() {
     mutationFn: () => api.post<JobSummary>("/api/job-search/preferences/draft"),
     onSuccess: (job) =>
       track(job, {
-        title: "Drafting your search settings",
+        title: "Drafting your search preferences",
         open: false,
         successMessage: "Drafted from your resume. Review the filled fields.",
-        onSuccess: async () => {
-          await qc.invalidateQueries({ queryKey: jsKeys.prefs });
-          const fresh = qc.getQueryData<Preferences>(jsKeys.prefs);
-          if (fresh) setForm(fresh);
-        },
       }),
     onError: (e) => toast.error((e as Error).message),
   });
   const toggleSource = (s: Source) =>
     setForm((f) => f && { ...f, sources: f.sources.includes(s) ? f.sources.filter((x) => x !== s) : [...f.sources, s] });
 
+  const signIn = useActiveJob((kind) => kind === "job_search_login");
   const connect = useMutation({
-    mutationFn: (site: string) => api.post(`/api/job-search/accounts/${site}/connect`),
-    onSuccess: () => {
+    mutationFn: ({ site }: AccountStatus) => api.post<JobSummary>(`/api/job-search/accounts/${site}/connect`),
+    onSuccess: (job, { label }) => {
+      track(job, { title: `Signing in to ${label}`, open: false, successMessage: `${label} is connected` });
       toast.message("A Chrome window is opening. Sign in there, then come back.");
-      const timer = setInterval(() => qc.invalidateQueries({ queryKey: jsKeys.readiness }), 4000);
-      setTimeout(() => clearInterval(timer), 720000);
     },
     onError: (e) => toast.error((e as Error).message),
   });
@@ -125,10 +125,10 @@ export default function PreferencesPage() {
   if (!form) return <Skeleton className="h-96" />;
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">These rules decide what a search keeps. Unknown details never reject a posting; only evidence does.</p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => suggest.mutate()} loading={suggest.isPending}><Wand2 /> Fill empty fields from my resume</Button>
           <Button variant="gradient" onClick={() => save.mutate()} disabled={!dirty} loading={save.isPending}>Save</Button>
         </div>
@@ -162,18 +162,21 @@ export default function PreferencesPage() {
       </Card>
 
       <Card className="divide-y p-6">
-        <Row title="How to search" description="Used by the Refresh button on Discover. Deeper searches look at more companies and take longer.">
+        <Row title="How to search" description="Used by Find jobs on the Discover tab. Deeper searches look at more companies and take longer.">
           <div className="grid gap-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid items-start gap-3 sm:grid-cols-2">
               <label className="grid gap-1.5 text-sm font-medium">
                 Roles to keep
                 <Select value={String(form.count)} onValueChange={(v) => set("count", Number(v))} aria-label="Roles to keep"
                   options={(readiness?.options.counts ?? [3, 5, 10, 20]).map((n) => ({ value: String(n), label: `Best ${n}` }))} />
               </label>
-              <label className="grid gap-1.5 text-sm font-medium">
-                Depth
-                <Select value={form.depth} onValueChange={(v) => set("depth", v as Depth)} aria-label="Search depth" options={DEPTHS} />
-              </label>
+              <div className="grid gap-1.5">
+                <label className="grid gap-1.5 text-sm font-medium">
+                  Depth
+                  <Select value={form.depth} onValueChange={(v) => set("depth", v as Depth)} aria-label="Search depth" options={DEPTHS} />
+                </label>
+                <p className="text-xs leading-relaxed text-muted-foreground">{DEPTHS.find((d) => d.value === form.depth)?.hint}</p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Where to search">
               {(readiness?.options.sources ?? (Object.keys(SOURCE_LABELS) as Source[])).map((s) => {
@@ -231,13 +234,18 @@ export default function PreferencesPage() {
               <div key={a.site} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="w-28 font-medium">{a.label}</span>
                 <span className="text-muted-foreground">{accountStatusText(a)}</span>
-                <Button variant="outline" size="sm" onClick={() => connect.mutate(a.site)} loading={connect.isPending && connect.variables === a.site}>
+                <Button variant="outline" size="sm" onClick={() => connect.mutate(a)} disabled={!!signIn} loading={connect.isPending && connect.variables?.site === a.site}>
                   {a.connected ? "Sign in again" : "Connect"}
                 </Button>
-                {!a.connected && <Button variant="ghost" size="sm" onClick={() => cancelLogin.mutate()} loading={cancelLogin.isPending}>Cancel sign-in</Button>}
                 {a.connected && <Button variant="outline" size="sm" onClick={() => disconnect.mutate(a.site)}>Disconnect</Button>}
               </div>
             ))}
+            {signIn && (
+              <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
+                <span className="font-medium">{signIn.job.label}</span>
+                <Button variant="outline" size="sm" onClick={() => cancelLogin.mutate()} loading={cancelLogin.isPending}>Cancel sign-in</Button>
+              </div>
+            )}
             <Callout tone="info">
               Connect opens a Chrome window. You sign in yourself, including any two-step check, and the app never sees or stores your password; it keeps only the browser session on this computer. Each search run does up to 10 searches per site at a person's pace, and a site stops for a day at the first bot check or sign-out. LinkedIn, Indeed and ZipRecruiter prohibit automated use in their terms, so a slow pace reduces the risk of a restriction but cannot remove it.
             </Callout>

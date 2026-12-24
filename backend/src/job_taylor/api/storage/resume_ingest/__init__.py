@@ -6,8 +6,8 @@ parse_prior_resume() reads exactly.
 Order of preference, most deterministic first:
   1. A .docx already in the pipeline layout parses directly (docx_io.py).
   2. Otherwise the text is parsed heuristically (extract.py).
-  3. Only if that finds no employers, one Claude CLI call extracts the
-     structure verbatim (ai.py, run as a job via __main__.py).
+  3. Only if that leaves gaps (no jobs, a missing employer or title, lines it
+     could not place), one Claude CLI call extracts the structure verbatim (ai.py, run as a job via __main__.py).
 
 Whichever path ran, every company, title, date, and bullet is checked against
 the raw text (verify.py) and anything not found verbatim is flagged for the
@@ -20,7 +20,7 @@ from pathlib import Path
 from job_taylor.pipeline.parsing import PHONE_RE
 from job_taylor.pipeline.sources import docx_paras, read_docx_text
 
-from .docx_io import structure_from_paras, structure_to_paras, validate_structure, write_resume_docx
+from .docx_io import PIPELINE_SECTIONS, structure_from_paras, structure_to_paras, validate_structure, write_resume_docx
 from .extract import SECTION_ALIASES, extract_text, heuristic_parse
 from .models import Education, Flag, IngestError, Job, OtherSection, ResumeStructure
 from .verify import verify
@@ -32,20 +32,29 @@ __all__ = [
 ]
 
 
+def _reads_all(structure: ResumeStructure, paras: list) -> bool:
+    """Whether the pipeline-layout reading holds every line of the file. That reader skips any paragraph
+    style it does not know, so a file that only resembles the layout would lose lines without a word."""
+    written = [text for _, text in structure_to_paras(structure)]
+    held = set(re.findall(r"\w+", " ".join([*written, *SECTION_ALIASES, *PIPELINE_SECTIONS]).lower()))
+    return all(set(re.findall(r"\w+", text.lower())) <= held for _, text in paras)
+
+
 def ingest(path: Path) -> ResumeStructure:
-    """Deterministic ingestion only. The caller checks `.jobs` and offers the
-    Claude fallback when it's empty."""
+    """Deterministic ingestion only. The caller checks `.incomplete()` and runs the
+    Claude fallback when it is."""
     if path.suffix.lower() == ".docx":
         try:
-            structure = structure_from_paras(docx_paras(path, strip=False))
-            if structure.jobs:
+            paras = docx_paras(path, strip=False)
+            structure = structure_from_paras(paras)
+            if structure.jobs and _reads_all(structure, paras):
                 structure.raw_text = read_docx_text(path)
                 structure.source_file = path.name
                 return verify(structure, structure.raw_text)
         except SystemExit:
             pass
     text = extract_text(path)
-    structure = heuristic_parse(text)
+    structure = heuristic_parse(text, wrapped=path.suffix.lower() == ".pdf")
     structure.source_file = path.name
     return verify(structure, text)
 

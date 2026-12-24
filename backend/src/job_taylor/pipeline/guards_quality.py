@@ -6,7 +6,9 @@ normalize_text(), which swaps typographic characters for plain ones."""
 import re
 from statistics import pstdev
 
+from .roles import role_labels
 from .runtime import warn
+from .skill_evidence import about, skill_supported
 
 _ZERO_WIDTH_RE = re.compile("[​‌‍⁠﻿­]")
 _QUOTE_MAP = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', " ": " "})
@@ -127,6 +129,51 @@ def warn_unsupported_title(summary: str, target_title: str, source_text: str) ->
         warn(f"the summary uses the posting's title '{target_title}', which isn't a title in your materials; confirm it describes you.")
 
 
+# Levels a headline may only use when the candidate has held them.
+_LEVELS = {
+    "chief": r"\b(?:chief|c[a-z]o)\b", "vp": r"\b(?:vp|vice president|svp|evp|avp)\b", "head": r"\bhead\b", "director": r"\bdirector\b",
+    "principal": r"\bprincipal\b", "staff": r"\bstaff\b", "manager": r"\bmanager\b", "senior": r"\b(?:senior|sr)\b",
+}
+_CREDENTIAL_RE = re.compile(r"\b(?:mba|ph\.?d|cpa|pmp|cfa|esq|m\.?d|rn|certified|licensed)\b", re.IGNORECASE)
+
+
+# What is left of "Customer Onboarding & Support" once its first half goes.
+_HALF_A_NAME = {"support", "management", "operations", "service", "services", "training", "leadership", "planning", "development", "strategy"}
+
+
+def checked_headline(headline: str, titles: list, source_text: str, proven: list | None = None, spare: list | None = None, declined: set | None = None) -> str:
+    """The line under the name, or "" when it claims a level, a credential or a figure the
+    candidate's own titles and material don't have. A plain headline isn't worth a wrong one.
+    Specialties the app would still ask about give way to `spare` ones it wouldn't."""
+    headline = headline.strip().strip('"').rstrip(".")
+    if not headline or len(headline) > 110:
+        return ""
+    held = " ; ".join(titles).lower()
+    for level, pattern in _LEVELS.items():
+        if re.search(pattern, headline.lower()) and not re.search(pattern, held):
+            warn(f"left the headline off: '{headline}' says {level}, a level none of your titles has.")
+            return ""
+    credentials = {c.lower() for c in _CREDENTIAL_RE.findall(headline)} - {c.lower() for c in _CREDENTIAL_RE.findall(source_text)}
+    if credentials or set(re.findall(r"\d+", headline)) - set(re.findall(r"\d+", source_text)):
+        warn(f"left the headline off: '{headline}' has a credential or number that isn't in your materials.")
+        return ""
+    if proven is not None:
+        role, _, rest = headline.partition(" | ")
+        evidence = "\n".join([source_text, *proven])
+        title, *tail = re.split(r",\s+|\s+and\s+|\s+&\s+", role)
+        if any(not about(s, held) and not skill_supported(s, evidence) for s in tail):
+            role = title  # "Data Analyst, Kubernetes": the title they hold, not a skill hung on it
+        no = declined or set()
+        parts = [s for s in re.split(r",\s+|\s+(?:and|&|\|)\s+", rest) if s]
+        kept = [s for s in parts if skill_supported(s, evidence) and s.lower() not in _HALF_A_NAME | no]
+        if len(kept) < len(parts):
+            kept = list(dict.fromkeys([*kept, *(s for s in spare or [] if " " in s and s.lower() not in no)]))[: max(2, len(kept))]
+        if kept != parts:
+            rest = " & ".join([", ".join(kept[:-1]), kept[-1]] if len(kept) > 1 else kept)
+        return f"{role} | {rest}" if rest else role
+    return headline
+
+
 OLD_ROLE_YEARS = 12
 MAX_RECENT_BULLETS, MAX_OLD_BULLETS = 5, 2
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
@@ -150,7 +197,7 @@ def limit_bullets_by_recency(
     ended 12+ years ago keep `max_old` (2). The caps follow the chosen length setting.
     Bullets arrive ordered most relevant first, so trimming keeps the best. An employer
     is never dropped entirely."""
-    dates = {job["company"]: job.get("dates", "") for job in jobs}
+    dates = {label: job.get("dates", "") for label, job in zip(role_labels(jobs), jobs)}
     trimmed = {}
     for company, bullets in bullets_by_company.items():
         end = _end_year(dates.get(company, ""), this_year)

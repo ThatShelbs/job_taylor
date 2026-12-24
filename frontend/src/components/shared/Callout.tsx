@@ -23,13 +23,13 @@ export function Callout({
   } as const;
   const Icon = tone === "error" ? AlertCircle : tone === "warning" ? AlertTriangle : Info;
   return (
-    <div className={cn("flex gap-3 rounded-lg border px-4 py-3 text-sm", tones[tone], className)}>
+    <div className={cn("flex flex-wrap gap-3 rounded-lg border px-4 py-3 text-sm sm:flex-nowrap", tones[tone], className)}>
       <Icon className="callout-icon mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1 leading-relaxed">
         {title && <div className="font-medium">{title}</div>}
         {children && <div className={cn("text-muted-foreground", title && "mt-0.5")}>{children}</div>}
       </div>
-      {action && <div className="shrink-0 self-center">{action}</div>}
+      {action && <div className="w-full shrink-0 self-center pl-7 sm:w-auto sm:pl-0">{action}</div>}
     </div>
   );
 }

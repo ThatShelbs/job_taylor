@@ -101,6 +101,14 @@ def _build_styles(d: docx.Document, spec: TemplateSpec) -> dict:
     name_style.paragraph_format.alignment = align
     name_style.paragraph_format.space_after = Pt(2)
 
+    headline_style = styles.add_style("ResumeHeadline", WD_STYLE_TYPE.PARAGRAPH)
+    headline_style.base_style = normal
+    headline_style.font.size = Pt(spec.body_size + 1)
+    headline_style.font.bold = True
+    headline_style.font.color.rgb = _rgb(spec.accent)
+    headline_style.paragraph_format.alignment = align
+    headline_style.paragraph_format.space_after = Pt(2)
+
     contact_style = styles.add_style("ResumeContact", WD_STYLE_TYPE.PARAGRAPH)
     contact_style.base_style = normal
     contact_style.font.size = Pt(spec.contact_size)
@@ -178,6 +186,8 @@ def _new_document(data: dict, spec: TemplateSpec) -> tuple:
     props.comments = props.subject = props.keywords = ""
 
     d.add_paragraph(full_name, style="ResumeName")
+    if data.get("headline"):
+        d.add_paragraph(data["headline"], style="ResumeHeadline")
     contact_p = d.add_paragraph(style="ResumeContact")
     linkedin = data.get("linkedin", "")
     parts = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterPostings, runSummary, searchSummary } from "./discover";
+import { busyMessage, filterPostings, rebaseForm, runSummary, searchSummary } from "./discover";
 import type { Posting, Preferences, RunReport } from "./types";
 
 const prefs = (patch: Partial<Preferences> = {}): Preferences => ({
@@ -54,5 +54,33 @@ describe("runSummary", () => {
     expect(runSummary(report).line).toBe(
       "Checked 3 companies' career sites. 1,180 listings were not your role. 64 roles failed your filters. 1 site has no openings right now. 1 site could not be read.",
     );
+  });
+});
+
+describe("busyMessage", () => {
+  const said = (kind: string, stage: string) => {
+    const m = busyMessage({ kind, stage });
+    return `${m.title} ${m.description}`;
+  };
+  it("never claims a search while the resume is only being read", () => {
+    for (const stage of ["queued", "preparing", "profiling", "finalizing"]) {
+      expect(said("job_search_draft", stage)).toMatch(/reading your resume/i);
+      expect(said("job_search_draft", stage)).toMatch(/no search is running yet/i);
+    }
+  });
+  it("follows the stage of a real search", () => {
+    expect(busyMessage(null).title).toBe("Starting your search");
+    expect(busyMessage({ kind: "job_search", stage: "queued" }).title).toBe("Starting your search");
+    expect(busyMessage({ kind: "job_search", stage: "sweeping" }).title).toBe("Looking for openings");
+    expect(busyMessage({ kind: "job_search", stage: "scoring" }).title).toBe("Choosing your best matches");
+  });
+});
+
+describe("rebaseForm", () => {
+  it("keeps what the person changed and takes the rest from what was saved", () => {
+    const before = prefs({ titles: [], base_floor: 0 });
+    const form = { ...before, base_floor: 150000 };
+    const saved = { ...before, titles: ["Director, Analytics"] };
+    expect(rebaseForm(form, before, saved)).toEqual({ ...saved, base_floor: 150000 });
   });
 });

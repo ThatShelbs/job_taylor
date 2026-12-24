@@ -53,7 +53,7 @@ export const SOURCE_HINTS: Record<string, string> = {
 
 export const SOURCE_LABELS: Record<string, string> = {
   targets: "My target companies",
-  ideated: "Ideated companies",
+  ideated: "Suggested companies",
   boards: "Job board sweep",
   roberthalf: "Robert Half",
   linkedin: "LinkedIn direct",

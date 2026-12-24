@@ -164,7 +164,7 @@ Job Taylor used to be called Resume Taylor. Nothing is lost when you update:
 ## Your privacy
 
 Job Taylor runs only on your computer. What leaves it: the text sent to Claude when it
-searches, scores, or tailors, and the requests a job search makes to company career pages
+searches, scores, or tailors (or reads an uploaded resume whose layout the app can't), and the requests a job search makes to company career pages
 and job boards.
 
 - **Your resumes, profile, job postings, and the companies you apply to are stored in

@@ -8,7 +8,10 @@ guards in job_taylor/pipeline/; this is only the live preview of them.
 
 import re
 
+from job_taylor.pipeline.factbank import fact_evidence
 from job_taylor.pipeline.guards import ANALOGY_RE, NUMBER_RE, company_keywords
+from job_taylor.pipeline.signoffs import FIRST_ID
+from job_taylor.pipeline.skill_evidence import skill_supported
 
 LONG_BULLET = 240
 
@@ -31,9 +34,9 @@ def _number_issues(text: str, allowed_digits: set, against: str) -> list[dict]:
     return issues
 
 
-def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list) -> dict:
+def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_patterns: list, declined: set | None = None) -> dict:
     source_digits = {_digits(n) for n in NUMBER_RE.findall(source_text)} if source_text else None
-    source_lower = source_text.lower()
+    evidence = "\n".join([source_text, fact_evidence(fact_bank), *(result.get("proven_skills") or [])])
     companies = [job.get("company", "") for job in result.get("experience", [])]
 
     def common(text: str) -> list[dict]:
@@ -52,7 +55,7 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
             issues += _number_issues(text, source_digits, "your profile or prior resume")
         return issues
 
-    out = {"summary": common(result.get("summary", "")), "bullets": {}, "skills": {}, "cover_letter": {}}
+    out = {"headline": common(result.get("headline") or ""), "summary": common(result.get("summary", "")), "bullets": {}, "skills": {}, "cover_letter": {}}
 
     for j, job in enumerate(result.get("experience", [])):
         company = job.get("company", "")
@@ -72,7 +75,10 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
                 cited_text = []
                 for fid in ids:
                     fact = fact_bank.get(fid)
-                    if fact is None:
+                    if fact is None and int(fid[1:] or 0) >= FIRST_ID:
+                        issues.append({"kind": "citation", "severity": "warning",
+                                       "message": "Rests on wording you signed off on and later took back."})
+                    elif fact is None:
                         issues.append({"kind": "citation", "severity": "error", "message": f"Cites unknown fact {fid}."})
                     elif fact["employer"] not in (company, "general"):
                         issues.append({"kind": "citation", "severity": "error",
@@ -94,10 +100,12 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
 
     for i, skill in enumerate(result.get("skills", [])):
         issues = [x for x in common(skill) if x["kind"] == "deny"]
-        core = re.sub(r"\s*\([^)]*\)", "", skill).strip().lower()
-        if source_text and core and core not in source_lower:
+        if skill.lower() in (declined or set()):
             issues.append({"kind": "unverified", "severity": "warning",
-                           "message": "Not found verbatim in your profile or prior resume."})
+                           "message": "You asked to keep this off. Tap the check mark if you changed your mind, or remove it."})
+        elif source_text and not skill_supported(skill, evidence):
+            issues.append({"kind": "unverified", "severity": "warning",
+                           "message": "Not in your material yet. Tap the check mark if you have it, or remove it."})
         if issues:
             out["skills"][str(i)] = issues
 
@@ -107,7 +115,7 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
             out["cover_letter"][str(i)] = issues
 
     counts = {"error": 0, "warning": 0, "info": 0}
-    for group in (out["summary"], *out["bullets"].values(), *out["skills"].values(), *out["cover_letter"].values()):
+    for group in (out["headline"], out["summary"], *out["bullets"].values(), *out["skills"].values(), *out["cover_letter"].values()):
         for issue in group:
             counts[issue["severity"]] += 1
     out["counts"] = counts

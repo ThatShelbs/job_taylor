@@ -177,7 +177,7 @@ class TemplateSpec:
     # "title_first": bold title + dates, then Company | Location in the accent color.
     entry_layout: str = "company_first"
     skills_layout: str = "grouped_stacked"
-    section_order: tuple = ("summary", "education", "experience", "skills", *_EXTRA_ORDER)
+    section_order: tuple = ("summary", "experience", "education", "skills", *_EXTRA_ORDER)
     heading_labels: dict = field(default_factory=dict)
     page_target: str = "auto"
     density: str = "standard"

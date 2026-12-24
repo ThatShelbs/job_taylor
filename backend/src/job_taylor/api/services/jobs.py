@@ -61,6 +61,7 @@ class Job:
         self.label = label
         self.project_id = project_id
         self.lane = "main"
+        self.quiet = False  # started by the app, not the person: left out of active(), so no spinner and no error toast
         self.status = "queued"  # queued | running | succeeded | failed | cancelled
         # How the subprocess ended. `status` only takes this value after the
         # success/finish callbacks have run, so a client that sees a finished
@@ -71,6 +72,7 @@ class Job:
         self.lines: list[str] = []
         self.deny: list[dict] = []
         self.error: str | None = None
+        self.stage_line = 0  # how many log lines there were when the current stage began
         self.hint: str | None = None
         self.returncode: int | None = None
         self.created = datetime.now().isoformat(timespec="seconds")
@@ -108,7 +110,7 @@ class Job:
         }
 
 
-LANES = ("main", "search")
+LANES = ("main", "search", "facts")
 
 
 class JobManager:
@@ -136,11 +138,12 @@ class JobManager:
         on_finish: Callable[[Job], None] | None = None,
         lane: str = "main",
         timeout_hint: "str | Callable[[Job], str] | None" = None,
+        quiet: bool = False,
     ) -> Job:
         if lane not in self._queues:
             raise ValueError(f"unknown job lane {lane!r}")
         with self._lock:
-            if lane != "main":  # one long search-style job at a time; it never blocks resume generation
+            if lane != "main":  # one job at a time in a side lane; it never blocks resume generation
                 running = next((j for j in self._jobs.values() if not j.done and j.lane == lane), None)
                 if running:
                     raise RuntimeError(f"'{running.label}' is already running. Wait for it to finish.")
@@ -153,6 +156,7 @@ class JobManager:
             job = Job(kind, label, project_id)
             job.lane = lane
             job.timeout_hint = timeout_hint
+            job.quiet = quiet
             self._jobs[job.id] = job
             while len(self._jobs) > MAX_JOBS_KEPT:
                 oldest = next(iter(self._jobs.values()))
@@ -166,7 +170,12 @@ class JobManager:
         return self._jobs.get(job_id)
 
     def active(self) -> list[Job]:
-        return [j for j in self._jobs.values() if not j.done]
+        """Unfinished jobs the person should see (a quiet one is left out)."""
+        return [j for j in list(self._jobs.values()) if not j.done and not j.quiet]
+
+    def running(self, kind: str) -> Job | None:
+        """The unfinished job of this kind, quiet or not."""
+        return next((j for j in list(self._jobs.values()) if not j.done and j.kind == kind), None)
 
     def latest_for(self, project_id: str) -> Job | None:
         for job in reversed(self._jobs.values()):
@@ -283,7 +292,9 @@ class JobManager:
             job.outcome = "succeeded"
         else:
             job.outcome = "failed"
-            job.error = _last_message(job.lines) or f"The pipeline exited with code {job.returncode}."
+            # Only what came after the last stage began: with nothing there, the run was killed
+            # or crashed, and an earlier progress line ("Wrote ...") is not the reason.
+            job.error = _last_message(job.lines[job.stage_line:]) or "The run stopped before it finished, without saying why. Try again."
             text = "\n".join(job.lines[-60:])
             job.hint = next((hint for rx, hint in HINTS if rx.search(text)), None)
 
@@ -291,6 +302,7 @@ class JobManager:
     def _consume(job: Job, line: str) -> None:
         if line.startswith("::stage "):
             job.stage = line[len("::stage "):].strip()
+            job.stage_line = len(job.lines)
             if job.stage not in job.stages_seen:
                 job.stages_seen.append(job.stage)
             return

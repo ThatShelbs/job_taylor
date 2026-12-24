@@ -18,8 +18,35 @@ PIPELINE_OUTPUT_CONTRACT = """
 Pipeline I/O for this run: Company, location, date, and title fields are already fixed \
 and handled separately, so do not repeat or alter them. Focus entirely on the summary, \
 the bullets for each employer listed below (cover every one of them), and the skills \
-list. Present your result as clear, readable text (plain text or markdown, your choice; \
-a later step handles final structuring). Employers to cover, in order:
+list. Use exactly this layout, with no other headings; a program reads it line by line, so every line \
+is finished text for the resume, never a comment, a correction or a second try:
+
+## Headline
+The headline as one line.
+
+## Summary
+The summary as one paragraph.
+
+## Experience
+
+### Employer exactly as listed below
+- One bullet per line.
+
+## Skills
+**Headline:** skill, skill, skill
+
+## Skill proof
+- Complaint Resolution: "resolve complaints"
+
+Skill proof has one line for each listed skill and each headline specialty whose name is not \
+written in the material: the skill, \
+then the candidate's own words that show it, copied exactly from one line, 2 to 10 words. Leave \
+out skills the material names. A tool, product or certificate it never names has no proof, so don't \
+list it.
+
+When one employer appears twice below, those are separate roles: head each one exactly as \
+listed and give it only the work done in that role, never the same bullet twice. \
+Employers to cover, in order:
 {company_block}"""
 
 

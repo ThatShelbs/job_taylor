@@ -15,7 +15,7 @@ from job_taylor.search.http import Client
 from job_taylor.search.ideation import CLUSTERS
 from job_taylor.search.importer import ImportFailed, import_url
 from job_taylor.search.insights import posting_insights_text
-from job_taylor.search.normalize import norm_company
+from job_taylor.search.normalize import norm_company, posting_text
 from job_taylor.search.prefs import COUNTS, DEPTHS, SOURCES, Preferences
 from job_taylor.search.verify import verify_posting
 
@@ -23,7 +23,6 @@ from ..context import Ctx
 from ..schemas import (
     AcceptSuggestionsBody,
     DiscoverBody,
-    ImportUrlBody,
     PostingPatch,
     SearchBody,
     SuggestBody,
@@ -391,21 +390,6 @@ def list_postings(ctx: Ctx, stage: str | None = None, only_new: bool = False, fr
     return [_decorate(ctx, r) for r in store.list_postings(stage=stage, only_new=only_new, freshness=freshness_band, min_score=min_score)]
 
 
-@router.post("/postings/import-url")
-def import_posting(ctx: Ctx, body: ImportUrlBody):
-    client = make_client()
-    try:
-        posting = import_url(client, body.url)
-    except ImportFailed as exc:
-        raise HTTPException(422, str(exc)) from None
-    finally:
-        client.close()
-    posting["posted_at"] = posting.get("posted_at") or datetime.now().isoformat(timespec="seconds")
-    freshness.annotate(posting)
-    rec = store_for(ctx).add_posting(posting)
-    return _decorate(ctx, rec)
-
-
 @router.get("/postings/{pid}")
 def get_posting(ctx: Ctx, pid: str):
     try:
@@ -458,18 +442,20 @@ def tailor(ctx: Ctx, pid: str, body: TailorBody):
         store.update_posting(pid, {"verified": checked["verified"], "last_verified_at": checked["last_verified_at"]})
         if checked["verified"] == "closed":
             raise HTTPException(409, "This posting is no longer live at its source, so there is nothing to tailor for.")
-    text = rec.get("description_text", "").strip()
-    if len(text) < 40:
+    link = rec.get("apply_url") or rec.get("url", "")
+    if len(rec.get("description_text", "").strip()) < 40 and link:  # the search never got its text: read it now
+        client = make_client()
+        try:
+            rec = {**rec, "description_text": import_url(client, link)["description_text"]}
+        except ImportFailed:
+            pass
+        finally:
+            client.close()
+    if len(rec.get("description_text", "").strip()) < 40:
         raise HTTPException(422, "This posting has no description to tailor against. Open the link, copy the text, and use New project instead.")
-    header = [rec["title"], rec["company"]]
-    if rec.get("locations"):
-        header.append("Location: " + "; ".join(rec["locations"]))
-    if rec.get("pay_text"):
-        header.append("Pay: " + rec["pay_text"])
-    header.append("Apply: " + (rec.get("apply_url") or rec.get("url", "")))
     s = ctx.settings()
     meta = ctx.store.create(
-        job_text="\n".join(header) + "\n\n" + text, company=rec["company"], role=rec["title"], url=rec.get("apply_url") or rec.get("url", ""),
+        job_text=posting_text(rec), company=rec["company"], role=rec["title"], url=link,
         template=body.template or (body.style or {}).get("template") or s.default_template,
         cover_letter=s.cover_letter_default if body.cover_letter is None else body.cover_letter,
         style=s.style_for_new(body.template, body.style),

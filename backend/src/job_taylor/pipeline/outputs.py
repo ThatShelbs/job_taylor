@@ -13,7 +13,7 @@ from .extra_sections import career_years
 from .render.ats_lint import lint_docx, lint_pdf_text
 from .render.docx_builder import build_cover_letter_docx, build_docx
 from .render.fit import fit_to_pages
-from .render.pdf import convert_to_pdf, count_pdf_pages
+from .render.pdf import convert_to_pdf, count_pdf_pages, last_page_lines
 from .render.templates import as_options, resolve_page_target, resolve_style
 from .report import write_report
 from .result import result_bullets_by_company, result_citations, result_to_docx_data
@@ -97,16 +97,19 @@ def write_outputs(
         target = resolve_page_target(options, years)
         explicit = spec.page_target in ("1", "2")
 
-        first = spec
+        written = [spec]
 
         def render(candidate) -> int:
-            if candidate != first:  # the first .docx is already written and linted
+            if candidate != written[0]:  # the first .docx is already written and linted
                 build_docx(data, docx_path, candidate)
+                written[0] = candidate
             convert_to_pdf(docx_path, pdf_path)
             return count_pdf_pages(pdf_path)
 
         try:
-            spec, page_count = fit_to_pages(options, target, render)
+            spec, page_count = fit_to_pages(
+                options, target, render, None if explicit else lambda: last_page_lines(pdf_path), (docx_path, pdf_path)
+            )
             print(f"Wrote {display_path(pdf_path)}")
         except Exception as exc:  # docx2pdf requires MS Word via COM automation
             warn(f"could not generate {pdf_path.name} ({exc}). The .docx was still created.")

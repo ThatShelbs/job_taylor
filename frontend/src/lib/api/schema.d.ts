@@ -335,6 +335,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/facts/first-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * First Draft
+         * @description Setup calls this once the resume and profile are confirmed. It never touches an existing bank,
+         *     and if the draft fails nothing is said: resumes work without one, and Evidence can draft it later.
+         */
+        post: operations["first_draft_api_facts_first_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/guardrails": {
         parameters: {
             query?: never;
@@ -365,6 +386,41 @@ export interface paths {
         /** Test Guardrails */
         post: operations["test_guardrails_api_guardrails_test_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Signoffs */
+        get: operations["list_signoffs_api_signoffs_get"];
+        put?: never;
+        /** Save Signoffs */
+        post: operations["save_signoffs_api_signoffs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/signoffs/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget Signoff */
+        delete: operations["forget_signoff_api_signoffs__n__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -418,8 +474,8 @@ export interface paths {
         put?: never;
         /**
          * Save Answers
-         * @description Persist the interview: answers become fact-bank entries, confirmed skills go on the profile,
-         *     and the whole transcript is saved for this project's next generation.
+         * @description Persist the interview: answers become fact-bank entries, and the transcript is
+         *     saved for this project's next generation. Skills go through /api/signoffs.
          */
         post: operations["save_answers_api_projects__pid__interview_answers_post"];
         delete?: never;
@@ -763,23 +819,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/job-search/postings/import-url": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Import Posting */
-        post: operations["import_posting_api_job_search_postings_import_url_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/job-search/postings/{pid}": {
         parameters: {
             query?: never;
@@ -884,6 +923,26 @@ export interface paths {
         put?: never;
         /** Guess */
         post: operations["guess_api_projects_guess_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/read-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Link
+         * @description The posting behind a careers-page link, for the New project box. Nothing is saved.
+         */
+        post: operations["read_link_api_projects_read_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1302,17 +1361,26 @@ export interface components {
         };
         /** Body_extract_posting_api_projects_extract_posting_post */
         Body_extract_posting_api_projects_extract_posting_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_import_profile_api_profile_import_post */
         Body_import_profile_api_profile_import_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_resume_api_resume_upload_post */
         Body_upload_resume_api_resume_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Contact */
@@ -1429,11 +1497,6 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** ImportUrlBody */
-        ImportUrlBody: {
-            /** Url */
-            url: string;
-        };
         /** InterviewAnswer */
         InterviewAnswer: {
             /** Question */
@@ -1456,28 +1519,6 @@ export interface components {
              * @default []
              */
             answers: components["schemas"]["InterviewAnswer"][];
-            /**
-             * Skills
-             * @default []
-             */
-            skills: components["schemas"]["InterviewSkill"][];
-        };
-        /** InterviewSkill */
-        InterviewSkill: {
-            /** Name */
-            name: string;
-            /**
-             * Kind
-             * @default hard
-             */
-            kind: string;
-            /** Status */
-            status: string;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
         };
         /** Job */
         Job: {
@@ -1506,6 +1547,11 @@ export interface components {
              * @default []
              */
             bullets: string[];
+        };
+        /** LinkBody */
+        LinkBody: {
+            /** Url */
+            url: string;
         };
         /** NewProject */
         NewProject: {
@@ -1766,6 +1812,11 @@ export interface components {
              * @default []
              */
             contact_lines: string[];
+            /**
+             * Unread
+             * @default []
+             */
+            unread: string[];
         };
         /** SearchBody */
         SearchBody: {
@@ -1826,6 +1877,38 @@ export interface components {
              * @default false
              */
             interview_default: boolean;
+        };
+        /** SignOffDecision */
+        SignOffDecision: {
+            /** Skill */
+            skill: string;
+            /**
+             * Term
+             * @default
+             */
+            term: string;
+            /**
+             * Kind
+             * @default hard
+             */
+            kind: string;
+            /** Status */
+            status: string;
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /**
+             * Employer
+             * @default general
+             */
+            employer: string;
+        };
+        /** SignOffsBody */
+        SignOffsBody: {
+            /** Items */
+            items: components["schemas"]["SignOffDecision"][];
         };
         /** SuggestBody */
         SuggestBody: {
@@ -2532,6 +2615,26 @@ export interface operations {
             };
         };
     };
+    first_draft_api_facts_first_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     get_guardrails_api_guardrails_get: {
         parameters: {
             query?: never;
@@ -2597,6 +2700,90 @@ export interface operations {
                 "application/json": components["schemas"]["PhraseBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_signoffs_api_signoffs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    save_signoffs_api_signoffs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignOffsBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_signoff_api_signoffs__n__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3286,39 +3473,6 @@ export interface operations {
             };
         };
     };
-    import_posting_api_job_search_postings_import_url_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportUrlBody"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_posting_api_job_search_postings__pid__get: {
         parameters: {
             query?: never;
@@ -3534,6 +3688,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TextBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_link_api_projects_read_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkBody"];
             };
         };
         responses: {

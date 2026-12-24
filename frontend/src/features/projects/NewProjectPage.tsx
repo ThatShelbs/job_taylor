@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ClipboardPaste, FileUp, MessageSquareQuote, Sparkles, Wand2 } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, ExternalLink, FileUp, Loader2, MessageSquareQuote, Sparkles, Wand2 } from "lucide-react";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -20,6 +20,8 @@ import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const MIN_POSTING = 40;
+/** The box holds one web address and nothing else. */
+const linkIn = (text: string) => (/^(https?:\/\/|www\.)\S+$/i.test(text.trim()) ? text.trim().replace(/^www\./i, "https://www.") : "");
 
 export default function NewProjectPage() {
   const navigate = useNavigate();
@@ -37,14 +39,18 @@ export default function NewProjectPage() {
   const [interview, setInterview] = useState<boolean | null>(null);
   const [interviewFor, setInterviewFor] = useState<Project | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [choosingLook, setChoosingLook] = useState(false);
   const touched = useRef({ company: false, role: false });
   const fileInput = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
 
   const effectiveTemplate = template ?? ((settings?.default_template as TemplateKey) || "classic");
   const effectiveCover = coverLetter ?? settings?.cover_letter_default ?? false;
   const effectiveInterview = interview ?? settings?.interview_default ?? false;
+  const templateLabel = system?.templates?.find((x) => x.key === effectiveTemplate)?.label ?? "Classic";
   const ready = !system?.onboarding_needed;
-  const tooShort = jobText.trim().length < MIN_POSTING;
+  const link = linkIn(jobText);
+  const tooShort = !!link || jobText.trim().length < MIN_POSTING;
 
   // Suggest company and role from the posting, without overwriting edits.
   useEffect(() => {
@@ -89,21 +95,33 @@ export default function NewProjectPage() {
     onError: (e) => toast.error((e as Error).message),
   });
 
-  const importFromUrl = useMutation({
-    mutationFn: async () => {
-      const found = await api.post<{ id: string }>("/api/job-search/postings/import-url", { url: url.trim() });
-      return api.get<{ title: string; company: string; apply_url: string; url: string; description_text: string }>(`/api/job-search/postings/${found.id}`);
-    },
-    onSuccess: (p) => {
+  const readLink = useMutation({
+    mutationFn: (from: string) => api.post<{ text: string; company: string; role: string; url: string }>("/api/projects/read-link", { url: from }),
+    onSuccess: (p, from) => {
+      if (linkIn(latestText.current) !== from) return; // the box has moved on
+      setJobText(p.text);
+      setUrl(p.url);
+      if (!touched.current.company) setCompany(p.company);
+      if (!touched.current.role) setRole(p.role);
       touched.current = { company: true, role: true };
-      setJobText(p.description_text);
-      setCompany(p.company);
-      setRole(p.title);
-      setUrl(p.apply_url || p.url || url);
-      toast.success("Imported the posting from its careers page");
     },
-    onError: (e) => toast.error((e as Error).message),
+    onError: (_, from) => {
+      if (linkIn(latestText.current) !== from) return;
+      setUrl(from); // still worth keeping with the project
+      setJobText("");
+      box.current?.focus();
+    },
   });
+
+  // A link in the box is read by itself; the posting's text takes its place.
+  const latestText = useRef(jobText);
+  latestText.current = jobText;
+  const read = readLink.mutate;
+  useEffect(() => {
+    if (!link) return;
+    const t = window.setTimeout(() => read(link), 350);
+    return () => window.clearTimeout(t);
+  }, [link, read]);
 
   const generateAfterInterview = async (project: Project) => {
     try {
@@ -156,7 +174,7 @@ export default function NewProjectPage() {
       </Button>
       <PageHeader
         title="New project"
-        description="Paste the job posting you're applying to. Job Taylor tailors your real experience to it, and every claim stays traceable to your own materials."
+        description="Job Taylor tailors your real experience to one posting, and every claim stays traceable to your own materials."
       />
 
       {!ready && (
@@ -179,7 +197,7 @@ export default function NewProjectPage() {
           <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
             <div>
               <CardTitle>Job posting</CardTitle>
-              <CardDescription>Paste the full text, including requirements and responsibilities.</CardDescription>
+              <CardDescription>Paste a link to it, or its full text.</CardDescription>
             </div>
             <div className="flex shrink-0 gap-1.5">
               <Button variant="outline" size="sm" onClick={pasteFromClipboard}>
@@ -198,6 +216,11 @@ export default function NewProjectPage() {
             </div>
           </CardHeader>
           <CardContent>
+            {readLink.isError && !jobText && (
+              <Callout tone="warning" className="mb-3" title="That link couldn't be read">
+                {(readLink.error as Error).message}
+              </Callout>
+            )}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -209,9 +232,10 @@ export default function NewProjectPage() {
             >
               <Textarea
                 autoFocus
+                ref={box}
                 value={jobText}
                 onChange={(e) => setJobText(e.target.value)}
-                placeholder={"Director, Customer Analytics\n\nAbout the role\nYou will lead a team of analysts...\n\nTip: you can also drop a .docx, .pdf, or .txt file here."}
+                placeholder={"https://careers.example.com/jobs/123\n\nor the posting's text:\n\nDirector, Customer Analytics\nAbout the role: you will lead a team of analysts...\n\nYou can also drop a .docx, .pdf, or .txt file here."}
                 className="min-h-[420px] resize-y font-[450] leading-relaxed"
                 aria-label="Job posting text"
               />
@@ -221,9 +245,21 @@ export default function NewProjectPage() {
                 </div>
               )}
             </div>
-            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-              <span>{tooShort && jobText ? "Keep going: that looks shorter than a full posting." : " "}</span>
-              <span className="tabular-nums">{words.toLocaleString()} words</span>
+            <div className="mt-2 flex justify-between gap-3 text-xs text-muted-foreground" aria-live="polite">
+              {link ? (
+                <span className="flex items-center gap-1.5 text-foreground">
+                  <Loader2 className="size-3.5 animate-spin text-primary" /> Reading the posting from that link...
+                </span>
+              ) : tooShort && jobText ? (
+                <span>Keep going: that looks shorter than a full posting.</span>
+              ) : url && jobText ? (
+                <a href={url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1 text-primary hover:underline">
+                  <span className="truncate">From {url.replace(/^https?:\/\/(www\.)?/i, "").split("/")[0]}</span> <ExternalLink className="size-3 shrink-0" />
+                </a>
+              ) : (
+                <span />
+              )}
+              {!link && <span className="tabular-nums">{words.toLocaleString()} words</span>}
             </div>
           </CardContent>
         </Card>
@@ -263,14 +299,6 @@ export default function NewProjectPage() {
                   placeholder="Director, Customer Analytics"
                 />
               </Field>
-              <Field label="Posting link" hint="Optional. For a company careers page, Import fills in the posting for you." htmlFor="url">
-                <div className="flex gap-2">
-                  <Input id="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
-                  <Button type="button" variant="outline" onClick={() => importFromUrl.mutate()} disabled={!/^https?:/i.test(url.trim())} loading={importFromUrl.isPending}>
-                    Import
-                  </Button>
-                </div>
-              </Field>
               <label className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
                 <span>
                   <span className="block text-sm font-medium">Cover letter</span>
@@ -285,6 +313,15 @@ export default function NewProjectPage() {
                 </span>
                 <Switch checked={effectiveInterview} onCheckedChange={setInterview} aria-label="Start with an Experience Check-In" />
               </label>
+              <div className="flex items-center justify-between gap-3 rounded-lg border py-1.5 pl-3 pr-1.5">
+                <span>
+                  <span className="block text-sm font-medium">{templateLabel}</span>
+                  <span className="block text-xs text-muted-foreground">Template. Change it any time.</span>
+                </span>
+                <Button variant="ghost" size="sm" aria-expanded={choosingLook} onClick={() => setChoosingLook((v) => !v)}>
+                  {choosingLook ? "Done" : "Change"}
+                </Button>
+              </div>
             </CardContent>
           </Card>
 
@@ -296,13 +333,13 @@ export default function NewProjectPage() {
               loading={create.isPending && create.variables !== "draft"}
               onClick={() => create.mutate(effectiveInterview ? "interview" : "generate")}
             >
-              {effectiveInterview ? <MessageSquareQuote /> : <Sparkles />} {effectiveInterview ? "Check in, then generate" : "Save and generate"}
+              {effectiveInterview ? <MessageSquareQuote /> : <Sparkles />} {effectiveInterview ? "Check in, then create" : "Create my resume"}
             </Button>
-            <Button variant="outline" disabled={tooShort} loading={create.isPending && create.variables === "draft"} onClick={() => create.mutate("draft")}>
-              Save as draft
+            <Button variant="ghost" disabled={tooShort} loading={create.isPending && create.variables === "draft"} onClick={() => create.mutate("draft")}>
+              Save for later
             </Button>
             <p className="px-1 text-center text-xs leading-relaxed text-muted-foreground">
-              Generation takes a minute or two and uses your Claude subscription through the Claude Code CLI.
+              Usually under a minute. Uses your Claude plan.
             </p>
           </div>
         </div>
@@ -328,13 +365,12 @@ export default function NewProjectPage() {
         />
       )}
 
-      <div className="mt-8">
-        <h2 className="text-sm font-semibold tracking-tight">Template</h2>
-        <p className="mb-3 mt-0.5 text-sm text-muted-foreground">
-          All three are single-column and ATS-friendly. You can switch any time without regenerating.
-        </p>
-        <TemplatePicker value={effectiveTemplate} onChange={setTemplate} />
-      </div>
+      {choosingLook && (
+        <div className="mt-8" ref={(el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" })}>
+          <h2 className="mb-3 text-sm font-semibold tracking-tight">Template</h2>
+          <TemplatePicker value={effectiveTemplate} onChange={setTemplate} />
+        </div>
+      )}
     </div>
   );
 }

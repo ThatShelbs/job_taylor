@@ -58,6 +58,11 @@ def test_api_project_generate_edit_render(client):
     assert detail["result"]["summary"] == demo_data.DEMO_RESULT["summary"]
     assert detail["project"]["last_generate"]["ok"] and not detail["project"]["inputs_changed"]
     assert [f["name"] for f in detail["outputs"]][0].startswith("out_resume_")
+    store, run = client.app.state.ctx.store, detail["project"]["last_generate"]
+    for before, changed in (("", []), ("older", ["fact_bank"])):  # the first fact list is the app's own doing
+        store.touch(pid, last_generate={**run, "input_hashes": {**run["input_hashes"], "fact_bank": before}})
+        assert client.get(f"/api/projects/{pid}").json()["project"]["inputs_changed"] == changed
+    store.touch(pid, last_generate=run)
 
     result = detail["result"]
     result["summary"] = "Edited by hand."
@@ -71,6 +76,19 @@ def test_api_project_generate_edit_render(client):
         time.sleep(0.05)
     detail = client.get(f"/api/projects/{pid}").json()
     assert detail["project"]["template"] == "compact" and detail["result"]["summary"] == "Edited by hand."
+    assert detail["project"]["outputs_stale"] is False
+    changed = client.patch(f"/api/projects/{pid}", json={"style": {**detail["project"]["style"], "density": "comfortable"}}).json()
+    assert changed["outputs_stale"] is True, "a design change means the files no longer match"
+    assert client.patch(f"/api/projects/{pid}", json={"notes": "called"}).json()["outputs_stale"] is True
+
+    # typed while the files were being made: the newer words win, and the files count as behind them
+    job = client.post(f"/api/projects/{pid}/render", json={}).json()
+    result["summary"] = "Edited while rendering."
+    client.put(f"/api/projects/{pid}/result", json=result)
+    while client.get(f"/api/jobs/{job['id']}").json()["status"] not in ("succeeded", "failed") and time.time() < end + 20:
+        time.sleep(0.05)
+    detail = client.get(f"/api/projects/{pid}").json()
+    assert detail["result"]["summary"] == "Edited while rendering." and detail["project"]["outputs_stale"] is True
 
     name = detail["outputs"][0]["name"]
     assert client.get(f"/api/projects/{pid}/files/{name}").status_code == 200
@@ -108,3 +126,19 @@ def test_api_design_defaults_and_project_style(client):
     assert {"key": "education", "label": "Education", "visible": False} in patched["resolved_style"]["sections"]
     assert client.patch(f"/api/projects/{pid}", json={"style": {"ink": "#FFFFF0"}}).status_code == 400
     assert client.patch(f"/api/projects/{pid}", json={"template": "minimal"}).json()["style"]["template"] == "minimal"
+
+
+def test_read_link_fills_the_new_project_box_and_saves_nothing(client, monkeypatch):
+    import httpx
+
+    from job_taylor.api.routers import projects
+    from job_taylor.search.http import Client
+
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Director, Data","description":"<p>'
+            + "Lead the data team. " * 20 + '</p>","hiringOrganization":{"name":"Initech"}}</script>')
+    monkeypatch.setattr(projects, "make_client", lambda: Client(transport=httpx.MockTransport(lambda req: httpx.Response(200, text=page)), sleep=lambda s: None))
+    r = client.post("/api/projects/read-link", json={"url": "https://careers.initech.test/jobs/1"}).json()
+    assert (r["company"], r["role"], r["url"]) == ("Initech", "Director, Data", "https://careers.initech.test/jobs/1") and "Lead the data team" in r["text"]
+    assert client.get("/api/projects").json() == [] and client.get("/api/job-search/postings").json() == []
+    blocked = client.post("/api/projects/read-link", json={"url": "https://www.indeed.com/viewjob?jk=1"})
+    assert blocked.status_code == 422 and "paste it instead" in blocked.json()["detail"]

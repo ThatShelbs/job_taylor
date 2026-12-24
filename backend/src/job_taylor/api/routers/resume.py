@@ -59,7 +59,7 @@ async def upload_resume(ctx: Ctx, file: UploadFile = File(...)):
     return {
         "upload_id": upload_id,
         "structure": structure.model_dump(exclude={"raw_text"}),
-        "needs_ai": not structure.jobs,
+        "needs_ai": structure.incomplete(),
         "prefill": resume_ingest.prefill_contact(structure),
     }
 

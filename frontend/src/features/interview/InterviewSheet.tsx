@@ -12,14 +12,10 @@ import { useJobState, useJobs } from "@/features/jobs/JobCenter";
 import { api } from "@/lib/api/client";
 import { keys } from "@/lib/api/queries";
 import type { JobSummary } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
-import { buildPayload, describePayload, emptyDraft, hasContent, type InterviewData, type InterviewDraft, type SkillAnswer } from "./interview";
-
-const CHOICES: { value: SkillAnswer; label: string }[] = [
-  { value: "have", label: "Yes, I have" },
-  { value: "no", label: "No" },
-  { value: "unsure", label: "Skip" },
-];
+import { startingAnswers, type Answers } from "@/features/signoff/signoff";
+import { SignOffList } from "@/features/signoff/SignOffList";
+import { useSaveSignOffs } from "@/features/signoff/useSaveSignOffs";
+import { buildPayload, describePayload, emptyDraft, hasContent, type InterviewData, type InterviewDraft } from "./interview";
 
 /**
  * An optional, short interview before generating: a few questions about this posting plus the
@@ -42,8 +38,17 @@ export function InterviewSheet({
   const { track } = useJobs();
   const [jobId, setJobId] = useState<string | null>(null);
   const [draft, setDraft] = useState<InterviewDraft>(emptyDraft);
+  const [changed, setChanged] = useState<Answers | null>(null);
+  const saveSignOffs = useSaveSignOffs();
   const [startError, setStartError] = useState<string | null>(null);
   const started = useRef(false);
+  const showing = useRef(open);
+  useEffect(() => {
+    showing.current = open;
+    return () => {
+      showing.current = false;
+    };
+  }, [open]);
   const stream = useJobState(jobId);
 
   // Prepare fresh questions each time the sheet opens, since the posting may have changed.
@@ -52,6 +57,7 @@ export function InterviewSheet({
       started.current = false;
       setJobId(null);
       setDraft(emptyDraft());
+      setChanged(null);
       setStartError(null);
       return;
     }
@@ -61,7 +67,7 @@ export function InterviewSheet({
       .post<JobSummary>(`/api/projects/${projectId}/interview/questions`)
       .then((job) => {
         setJobId(job.id);
-        track(job, { open: false, successMessage: "Your questions are ready" });
+        track(job, { open: false, successMessage: () => (showing.current ? null : "Your questions are ready") });
       })
       .catch((e: Error) => setStartError(e.message));
   }, [open, projectId, track]);
@@ -69,15 +75,19 @@ export function InterviewSheet({
   const job = stream?.job ?? null;
   const data = job?.status === "succeeded" ? ((job.result as unknown as InterviewData | null) ?? null) : null;
   const failed = !!startError || job?.status === "failed" || job?.status === "cancelled";
-  const payload = data ? buildPayload(data, draft) : null;
+  const asks = data?.signoffs ?? [];
+  const decisions = changed ?? startingAnswers(asks);
+  const payload = data ? buildPayload(data, draft, decisions) : null;
 
   const save = useMutation({
-    mutationFn: () => api.post<{ facts_added: number; skills_added: string[] }>(`/api/projects/${projectId}/interview/answers`, payload),
+    mutationFn: async () => {
+      await saveSignOffs(asks, decisions);
+      return api.post<{ facts_added: number }>(`/api/projects/${projectId}/interview/answers`, { answers: payload?.answers ?? [] });
+    },
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: keys.facts });
-      qc.invalidateQueries({ queryKey: keys.profile });
       qc.invalidateQueries({ queryKey: keys.projects });
-      if (r.facts_added || r.skills_added.length) toast.success("Added to your profile and fact bank for future applications");
+      if (r.facts_added) toast.success("Your answers are saved for future applications");
       onDone();
     },
     onError: (e) => toast.error((e as Error).message),
@@ -90,11 +100,6 @@ export function InterviewSheet({
       const cur = d.answers[id] ?? { text: "", employer: "general" };
       return { ...d, answers: { ...d.answers, [id]: { ...cur, ...patch } } };
     });
-  const setSkill = (name: string, patch: Partial<{ answer: SkillAnswer; note: string }>) =>
-    setDraft((d) => {
-      const cur = d.skills[name] ?? { answer: "unsure" as SkillAnswer, note: "" };
-      return { ...d, skills: { ...d.skills, [name]: { ...cur, ...patch } } };
-    });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -104,8 +109,7 @@ export function InterviewSheet({
             <MessageSquareQuote className="size-5 text-primary" /> Experience Check-In
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Answer only what is true. Short answers are fine, and anything you skip is left out. What you share is saved so your next
-            applications can use it too.
+            Short answers are fine, and you can skip anything. What you share is saved, so your next applications use it too.
           </p>
         </div>
 
@@ -124,9 +128,17 @@ export function InterviewSheet({
 
           {data && (
             <>
-              {data.questions.map((q, i) => (
+              {asks.length > 0 && <SignOffList asks={asks} answers={decisions} companies={data.companies} onChange={setChanged} />}
+
+              {data.questions.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold">If you have another minute</h3>
+                  <p className="mt-0.5 text-sm text-muted-foreground">One real example is worth more than any skill. Rough notes are fine.</p>
+                </div>
+              )}
+              {data.questions.map((q) => (
                 <div key={q.id} className="grid gap-2">
-                  <Field label={`${i + 1}. ${q.question}`} hint={q.why} htmlFor={`iv-${q.id}`}>
+                  <Field label={q.question} hint={q.why} htmlFor={`iv-${q.id}`}>
                     <Textarea
                       id={`iv-${q.id}`}
                       value={draft.answers[q.id]?.text ?? ""}
@@ -149,57 +161,6 @@ export function InterviewSheet({
                   )}
                 </div>
               ))}
-
-              {data.skills.length > 0 && (
-                <div>
-                  <h3 className="text-sm font-semibold">Confirm skills</h3>
-                  <p className="mb-3 mt-0.5 text-sm text-muted-foreground">
-                    The posting mentions these and your materials don't clearly show them. Tools and technologies stay off your resume unless
-                    you confirm them here.
-                  </p>
-                  <ul className="grid gap-2">
-                    {data.skills.map((s) => {
-                      const entry = draft.skills[s.name] ?? { answer: "unsure" as SkillAnswer, note: "" };
-                      return (
-                        <li key={s.name} className="rounded-lg border px-3 py-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-medium">
-                              {s.name}
-                              <span className="ml-2 text-xs font-normal text-muted-foreground">{s.kind === "hard" ? "tool or method" : "leadership"}</span>
-                            </span>
-                            <div role="radiogroup" aria-label={`Do you have ${s.name}?`} className="inline-flex gap-1 rounded-lg bg-secondary p-1">
-                              {CHOICES.map((c) => (
-                                <button
-                                  key={c.value}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={entry.answer === c.value}
-                                  onClick={() => setSkill(s.name, { answer: c.value })}
-                                  className={cn(
-                                    "rounded-md px-3 py-1 text-[13px] font-medium text-muted-foreground transition-all",
-                                    entry.answer === c.value && "bg-background text-foreground shadow-soft",
-                                  )}
-                                >
-                                  {c.label}
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                          {entry.answer === "have" && (
-                            <Textarea
-                              value={entry.note}
-                              onChange={(e) => setSkill(s.name, { note: e.target.value })}
-                              aria-label={`Where you used ${s.name}`}
-                              placeholder={s.kind === "soft" ? "A sentence or two: when and how you did this." : "Optional: where you used it."}
-                              className="mt-2 min-h-[64px]"
-                            />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
             </>
           )}
         </div>

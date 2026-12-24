@@ -20,6 +20,7 @@ ruff check backend scripts examples
 cd frontend && npm install && npm run check
 ```
 
+- `python scripts/check.py` runs all of it at once, in about a minute. Add `--build` after a frontend change to rebuild `frontend/dist`.
 - `npm run check` runs TypeScript, ESLint, and Vitest.
 - `npm run gen:api` regenerates `src/lib/api/schema.d.ts` from the server's Pydantic
   models, so frontend and backend types can't drift.
@@ -75,7 +76,7 @@ flowchart LR
   `in_resume*.docx`, `fact_bank.yaml`, `do_not_claim.txt`), and runs
   the pipeline (`python -m job_taylor.pipeline`) as a subprocess for every generation and re-render. The
   tailoring rules live only in the `resume-tailoring` skill.
-- **Generation** is a drafting call plus a narrow JSON transcription call, followed by
+- **Generation** is one drafting call whose fixed layout is read directly (a transcription call is only a fallback), followed by
   deterministic validation (citations, cross-employer mentions, numbers, em dashes,
   the never-claim list, keyword coverage). The result is saved as editable JSON.
 - **Re-rendering** (`--render-json`) re-runs the same guards on your edited content
@@ -134,7 +135,7 @@ python -m job_taylor.pipeline   # or the installed command: job-taylor-generate
 | `--template KEY` | Resume layout: classic, modern, compact, executive, minimal, technical, early_career, traditional, hybrid (default: classic, or the `--style-json` template) |
 | `--style-json FILE` | Design options as JSON (`StyleOptions` in `pipeline/render/templates.py`): ink, font, heading rule, density, page target, sections (order, visibility, standard labels), skills layout, bullets per role, summary length. Invalid values are ignored with a warning |
 | `--cover-letter` | Also write a cover letter, held to the same citation and never-claim checks |
-| `--no-analysis` | Skip the posting-analysis call and the one-time redraft (fewer Claude calls) |
+| `--no-analysis` | Skip the posting-analysis call and the search for close matches (fewer Claude calls) |
 | `--extra-context FILE` | Your own notes for this application (the web app passes interview answers this way); treated as source material |
 | `--voice-pass` | Rewrite bullets that use generic phrasing in your own wording (one extra call; numbers must stay identical) |
 | `--out-dir`, `--archive-dir` | Where outputs and superseded outputs go |

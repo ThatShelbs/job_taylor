@@ -82,12 +82,12 @@ facts:
 - {id: F002, employer: Northwind Traders, kind: accomplishment, text: Launched a marketing mix model that reallocated $4M of annual spend toward higher-return channels., metrics: ["$4M"], tags: [marketing mix modeling, marketing measurement]}
 - {id: F003, employer: Northwind Traders, kind: project, text: Designed an experimentation program running 40+ A/B tests per year across web and email., metrics: ["40+"], tags: [a/b testing, experimentation]}
 - {id: F004, employer: Northwind Traders, kind: responsibility, text: Lead a team of 7 analysts and data scientists., metrics: ["7"], tags: [team leadership]}
-- {id: F005, employer: Contoso Retail, kind: accomplishment, text: Automated weekly sales reporting, saving 10 hours per week., metrics: ["10 hours"], tags: [automation, reporting, sql]}
+- {id: F005, employer: Contoso Retail, kind: accomplishment, text: "Automated weekly sales reporting, saving 10 hours per week.", metrics: ["10 hours"], tags: [automation, reporting, sql]}
 - {id: F006, employer: Contoso Retail, kind: accomplishment, text: Built store-level demand forecasts that reduced stockouts 18%., metrics: ["18%"], tags: [forecasting]}
 - {id: F007, employer: Fabrikam Health, kind: accomplishment, text: Built patient segmentation used by 3 regional outreach teams., metrics: ["3"], tags: [customer segmentation]}
 - {id: F008, employer: Fabrikam Health, kind: project, text: Created Tableau dashboards for program performance., metrics: [], tags: [tableau, data visualization]}
 - {id: F009, employer: general, kind: tool, text: "Python, SQL, Tableau, dbt, Snowflake, and Git.", metrics: [], tags: [python, sql, tableau, dbt, snowflake]}
-- {id: F010, employer: general, kind: skill, text: Partner with marketing, finance, and product leaders on measurement strategy., metrics: [], tags: [stakeholder management]}
+- {id: F010, employer: general, kind: skill, text: "Partner with marketing, finance, and product leaders on measurement strategy.", metrics: [], tags: [stakeholder management]}
 - {id: F011, employer: general, kind: award, text: Northwind Traders Analytics Impact Award (2024)., metrics: ["2024"], tags: [award]}
 """
 

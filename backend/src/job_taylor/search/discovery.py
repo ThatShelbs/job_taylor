@@ -53,7 +53,7 @@ _WORKDAY_SITE = re.compile(
 )
 _EIGHTFOLD = re.compile(r"([A-Za-z0-9-]+\.eightfold\.ai)", re.I)
 _RESERVED = {"embed", "v1", "api", "jobs", "careers", "en", "wday", "www", "app", "help", "assets", "cdn", "static",
-             "recruiting"}
+             "recruiting", "j"}
 
 
 def fingerprint(text: str) -> dict | None:
@@ -62,7 +62,7 @@ def fingerprint(text: str) -> dict | None:
         return None
     for m in _WORKDAY.finditer(text):  # keep looking past a reserved first match
         tenant, wd, site = m.groups()
-        if site.lower() not in _RESERVED:
+        if site.lower() not in _RESERVED - {"careers", "jobs"}:  # both are common Workday site names
             return {"ats": "workday", "host": f"{tenant}.{wd}.myworkdayjobs.com", "tenant": tenant, "site": site}
     for m in _WORKDAY_SITE.finditer(text):
         wd, tenant, site = m.groups()

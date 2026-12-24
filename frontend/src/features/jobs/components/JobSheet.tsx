@@ -151,7 +151,7 @@ export function JobSheet({
 
           {job.status === "failed" && (
             <Callout tone="error" title={job.deny?.length ? "Blocked by your never-claim list" : "The run stopped"} className="mt-6">
-              <span className="whitespace-pre-wrap">{job.hint ?? job.error}</span>
+              <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">{job.hint ?? job.error}</span>
               {job.deny?.length > 0 && (
                 <ul className="mt-2 grid gap-1.5">
                   {job.deny.map((d, i) => (

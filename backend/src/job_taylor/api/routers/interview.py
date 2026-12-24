@@ -1,5 +1,5 @@
 """The optional pre-generation interview: questions for one posting, then saving the answers
-into the fact bank and profile so every later application can use them."""
+into the fact bank so every later application can use them."""
 
 import json
 import re
@@ -20,8 +20,6 @@ from ..storage.fs import atomic_write_text
 router = APIRouter(prefix="/api/projects/{pid}/interview", tags=["interview"])
 
 MAX_ANSWER_CHARS = 800
-HARD_SKILL_SECTION = "Software/Tools"
-SOFT_SKILL_SECTION = "Skills"
 
 
 def _clean(text: str, limit: int = MAX_ANSWER_CHARS) -> str:
@@ -58,6 +56,7 @@ def prepare_interview(ctx: Ctx, pid: str):
         *ctx.paths.interview_command,
         "--profile", str(pp), "--resume", str(rp), "--job", str(d / "job.txt"),
         "--fact-bank", str(ctx.paths.fact_bank_path), "--out", str(out),
+        "--deny", str(ctx.paths.deny_path),
         "--model", s.model, "--effort", s.effort,
     ]
     try:
@@ -73,21 +72,10 @@ def prepare_interview(ctx: Ctx, pid: str):
     return job.summary()
 
 
-def _add_to_section(profile: profile_store.Profile, title: str, item: str) -> bool:
-    section = next((s for s in profile.sections if s.title.strip().lower() == title.lower()), None)
-    if section is None:
-        section = profile_store.Section(title=title)
-        profile.sections.append(section)
-    if any(i.strip().lower() == item.lower() for i in section.items):
-        return False
-    section.items.append(item)
-    return True
-
-
 @router.post("/answers")
 def save_answers(ctx: Ctx, pid: str, body: InterviewAnswers):
-    """Persist the interview: answers become fact-bank entries, confirmed skills go on the profile,
-    and the whole transcript is saved for this project's next generation."""
+    """Persist the interview: answers become fact-bank entries, and the transcript is
+    saved for this project's next generation. Skills go through /api/signoffs."""
     ctx.store.get(pid)
     companies = ctx.companies()
     bank_path = ctx.paths.fact_bank_path
@@ -106,39 +94,10 @@ def save_answers(ctx: Ctx, pid: str, body: InterviewAnswers):
         known.add(text.lower())
         new_facts.append(facts_mod.Fact(text=text, employer=employer, kind="accomplishment", tags=["interview"]))
 
-    profile_changed = False
-    profile = None
-    pp = ctx.profile_path()
-    if pp:
-        profile = profile_store.read_profile(pp)
-
-    confirmed = []
-    for sk in body.skills:
-        name = _clean(sk.name, 80)
-        if sk.status != "have" or not name:
-            continue
-        confirmed.append(name)
-        note = _clean(sk.note, 400)
-        if sk.kind == "soft" and note:
-            # A soft skill confirmed with a story becomes a citable fact, not just a list entry.
-            if note.lower() not in known:
-                known.add(note.lower())
-                new_facts.append(
-                    facts_mod.Fact(text=note, employer="general", kind="trait", tags=["interview", name.lower()])
-                )
-            notes.append(f"Confirmed skill: {name}. {note}")
-        else:
-            notes.append(f"Confirmed skill: {name}.")
-        if profile is not None:
-            title = SOFT_SKILL_SECTION if sk.kind == "soft" else HARD_SKILL_SECTION
-            profile_changed = _add_to_section(profile, title, name) or profile_changed
-
     if new_facts:
         if bank_path.exists():
             profile_store.backup(bank_path, ctx.paths.archive_dir)
         facts_mod.write_facts(bank_path, [*existing, *new_facts])
-    if profile is not None and profile_changed:
-        profile_store.save_profile(profile, pp, ctx.paths.archive_dir)
 
     notes_path = ctx.store.dir(pid) / "interview_notes.txt"
     if notes:
@@ -146,4 +105,4 @@ def save_answers(ctx: Ctx, pid: str, body: InterviewAnswers):
     else:
         notes_path.unlink(missing_ok=True)
     ctx.invalidate_sources()
-    return {"facts_added": len(new_facts), "skills_added": confirmed if profile_changed else [], "notes": bool(notes)}
+    return {"facts_added": len(new_facts), "notes": bool(notes)}

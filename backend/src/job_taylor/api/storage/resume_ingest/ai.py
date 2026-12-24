@@ -1,5 +1,5 @@
 """The Claude fallback: one verbatim-extraction call, used only when the deterministic
-parser finds no employers. Runs as a subprocess job (see __main__.py)."""
+parser could not read every job. Runs as a subprocess job (see __main__.py)."""
 
 import json
 import re
@@ -31,7 +31,7 @@ def ai_parse(text: str) -> ResumeStructure:
     claude_bin = find_claude_cli()
     raw = ""
     for attempt in range(2):
-        raw = invoke_claude(claude_bin, AI_SYSTEM_PROMPT, text)
+        raw = invoke_claude(claude_bin, AI_SYSTEM_PROMPT, text, effort="low")  # copying, not judgment
         match = re.search(r"<RESUME_STRUCTURE>(.*?)</RESUME_STRUCTURE>", raw, re.DOTALL)
         try:
             data = json.loads(strip_code_fence(match.group(1) if match else raw))

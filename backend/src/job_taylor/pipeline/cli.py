@@ -37,7 +37,9 @@ from .parsing import parse_applicant_info, parse_prior_resume, parse_profile_ski
 from .render.templates import DEFAULT_TEMPLATE, TEMPLATES, StyleOptions
 from .report import write_report
 from .result import load_result, result_bullets_by_company, result_citations, revalidate_result, save_result
+from .roles import unique_companies
 from .runtime import WARNINGS, stage, warn
+from .signoffs import load_signoffs, merge_into_bank, signoff_text
 from .sources import JOB_POSTING_EXTS, find_latest, read_docx_text, read_input_text
 
 
@@ -87,7 +89,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--no-analysis",
         action="store_true",
-        help="skip the posting-analysis call and the one-time redraft; draft from the raw posting only",
+        help="skip the posting-analysis call; draft from the raw posting only",
     )
     parser.add_argument(
         "--voice-pass",
@@ -103,6 +105,11 @@ def parse_args(argv=None) -> argparse.Namespace:
         "--posting-insights",
         type=Path,
         help="text file of hints the job search produced for this posting (emphasis only, never facts)",
+    )
+    parser.add_argument(
+        "--signoffs",
+        type=Path,
+        help="JSON file of grey-area skills the candidate said yes or no to (default: signoffs.json beside the profile)",
     )
     parser.add_argument("--no-pdf", action="store_true", help="skip the Word-based PDF export")
     parser.add_argument(
@@ -125,6 +132,7 @@ def load_context(args: argparse.Namespace) -> dict:
     resume_path = _require(args.resume or find_latest("in_resume"), "Prior resume")
     job_path = _require(args.job or find_latest("in_job", JOB_POSTING_EXTS), "Job posting")
     deny_path = args.deny or DO_NOT_CLAIM_PATH
+    signoffs = load_signoffs(args.signoffs or profile_path.with_name("signoffs.json"))
 
     print(f"Profile: {profile_path.name}")
     print(f"Prior resume: {resume_path.name}")
@@ -132,7 +140,7 @@ def load_context(args: argparse.Namespace) -> dict:
 
     contact = parse_applicant_info(profile_path)
     parsed_resume = parse_prior_resume(resume_path)
-    companies = [job["company"] for job in parsed_resume["jobs"]]
+    companies = unique_companies(parsed_resume["jobs"])
     profile_text = read_docx_text(profile_path)
     resume_text = read_docx_text(resume_path)
     job_text = read_input_text(job_path)
@@ -149,7 +157,8 @@ def load_context(args: argparse.Namespace) -> dict:
         "profile_text": profile_text,
         "resume_text": resume_text,
         "job_text": job_text,
-        "source_text": profile_text + "\n" + resume_text,
+        "source_text": "\n".join(x for x in (profile_text, resume_text, signoff_text(signoffs)) if x),
+        "signoffs": signoffs,
         "deny_patterns": load_deny_patterns(deny_path),
         "deny_name": deny_path.name,
         "fact_bank_path": args.fact_bank or FACT_BANK_PATH,
@@ -185,7 +194,9 @@ def main(argv=None) -> None:
     args.template = args.style.template
 
     ctx = load_context(args)
-    ctx["fact_bank"] = load_fact_bank(ctx["companies"], ctx["fact_bank_path"])
+    ctx["fact_bank"] = merge_into_bank(
+        load_fact_bank(ctx["companies"], ctx["fact_bank_path"]), ctx["signoffs"], ctx["companies"]
+    )
     if args.render_json:
         print(f"Re-rendering {args.render_json.name} (no Claude call)...")
     elif ctx["fact_bank"]:

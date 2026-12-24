@@ -47,6 +47,10 @@ class Paths:
         return self.input_dir / "fact_bank.yaml"
 
     @property
+    def signoffs_path(self) -> Path:
+        return self.input_dir / "signoffs.json"
+
+    @property
     def deny_path(self) -> Path:
         return self.data_root / "do_not_claim.txt"
 

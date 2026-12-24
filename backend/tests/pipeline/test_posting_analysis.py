@@ -34,12 +34,12 @@ def test_requirement_map_classifies_covered_adjacent_and_gap():
     assert reqs["Forecasting"]["status"] == "gap", "an unassigned fact is not evidence"
 
 
-def test_priorities_block_lists_gaps_as_off_limits():
+def test_priorities_block_leaves_gaps_to_the_candidate():
     reqs = build_requirement_map(ANALYSIS, SOURCE, FACTS, PROFILE)
     block = priorities_block(ANALYSIS, reqs)
     assert "Target title: Head of Analytics" in block
     assert "- Marketing Mix Modeling (must) [F001]" in block
-    assert "Do not claim, imply, or hint at these:\n- Kubernetes" in block
+    assert "so don't name them." in block and "nearest:\n- Kubernetes" in block
     assert "MMM = Marketing Mix Modeling" in block
 
 
@@ -94,8 +94,8 @@ def test_soft_themes_are_positionable_when_leadership_is_evident_and_tools_stay_
 def test_priorities_block_adds_senior_positioning_and_keeps_tools_off_limits():
     block = priorities_block(DIRECTOR, build_requirement_map(DIRECTOR, LEADER_SOURCE, None, PROFILE))
     assert "Role level: director." in block and "Do not write like an individual contributor" in block
-    assert "- influence VP stakeholders" in block.split("Do not claim")[0]
-    assert "Do not claim, imply, or hint at these:\n- Kubernetes\n- Databricks" in block
+    assert "- influence VP stakeholders" in block.split("Not in the candidate")[0]
+    assert "nearest:\n- Kubernetes\n- Databricks" in block
 
 
 def test_positioning_missing_only_flags_senior_drafts_without_leadership_language():

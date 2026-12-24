@@ -96,10 +96,21 @@ def test_structure_round_trips_through_pipeline_parser(tmp_path):
     assert {o.title for o in back.other_sections} == {"Skills", "Certifications"}
 
 
-def test_validate_structure_rejects_ambiguous_employers():
+def test_a_promotion_is_saved_as_two_roles_at_one_employer(tmp_path):
     s = resume_ingest.heuristic_parse(PDF_LIKE)
     s.jobs[1].company = s.jobs[0].company
-    with pytest.raises(resume_ingest.IngestError, match="share the same company"):
+    path = tmp_path / "in_resume_x.docx"
+    resume_ingest.write_resume_docx(s, path)
+    jobs = parse_prior_resume(path)["jobs"]
+    assert [(j["company"], j["title"]) for j in jobs] == [
+        ("Northwind Traders", "Director, Analytics"), ("Northwind Traders", "Senior Data Analyst"),
+    ]
+
+
+def test_validate_structure_rejects_the_same_role_twice():
+    s = resume_ingest.heuristic_parse(PDF_LIKE)
+    s.jobs.append(s.jobs[0].model_copy())
+    with pytest.raises(resume_ingest.IngestError, match="listed twice"):
         resume_ingest.validate_structure(s)
 
 

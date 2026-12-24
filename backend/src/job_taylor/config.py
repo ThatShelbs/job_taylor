@@ -29,6 +29,7 @@ CLAUDE_TIMEOUT = int(os.environ.get("CLAUDE_TIMEOUT", "600"))  # seconds per CLI
 
 TAILORING_SKILL_PATH = SKILLS_DIR / "resume-tailoring" / "SKILL.md"
 COVER_LETTER_SKILL_PATH = SKILLS_DIR / "cover-letter" / "SKILL.md"
+POSTING_MATCH_SKILL_PATH = SKILLS_DIR / "posting-match" / "SKILL.md"
 COMPANY_IDEATION_SKILL_PATH = SKILLS_DIR / "company-ideation" / "SKILL.md"
 CAREER_DISCOVERY_SKILL_PATH = SKILLS_DIR / "career-page-discovery" / "SKILL.md"
 JOB_FIT_SKILL_PATH = SKILLS_DIR / "job-fit-scoring" / "SKILL.md"

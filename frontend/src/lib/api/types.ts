@@ -234,6 +234,39 @@ export interface EducationEntry {
   degree: string;
 }
 
+/** One thing the posting asks for, against the candidate's evidence and this resume. */
+export interface RequirementAudit {
+  term: string;
+  tier: string;
+  status: "covered" | "positionable" | "adjacent" | "gap";
+  kind: "hard" | "soft";
+  in_output: boolean;
+}
+
+/** A grey-area skill the app proposes and only the candidate can approve. */
+export interface SignOffAsk {
+  term: string;
+  skill: string;
+  kind: "hard" | "soft";
+  /** A detail is a short question about real work, answered with a number or a few words. */
+  match: "detail" | "basic" | "close" | "ask";
+  example?: string;
+  because: string;
+  employer: string;
+  line: string;
+}
+
+/** A saved yes or no. */
+export interface SignOff {
+  n: number;
+  term: string;
+  skill: string;
+  kind: "hard" | "soft" | "detail";
+  status: "yes" | "no";
+  line: string;
+  employer: string;
+}
+
 export interface ResumeResult {
   schema: number;
   generated_at?: string;
@@ -242,6 +275,8 @@ export interface ResumeResult {
   template?: TemplateKey;
   inputs?: Record<string, string>;
   contact: Contact;
+  /** The line under the name: what they are, then the specialties this posting ranks highest. */
+  headline?: string;
   summary: string;
   education: EducationEntry[];
   experience: ExperienceEntry[];
@@ -252,6 +287,8 @@ export interface ResumeResult {
   applied_density?: Density;
   cover_letter: Bullet[] | null;
   coverage?: { covered: string[]; missing: string[] };
+  requirements?: RequirementAudit[];
+  signoffs?: SignOffAsk[];
   page_count?: number | null;
   draft?: string;
   warnings?: string[];
@@ -290,6 +327,7 @@ export interface LintIssue {
 }
 
 export interface LintResult {
+  headline?: LintIssue[];
   summary: LintIssue[];
   bullets: Record<string, LintIssue[]>;
   skills: Record<string, LintIssue[]>;

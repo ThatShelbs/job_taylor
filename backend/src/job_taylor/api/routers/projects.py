@@ -7,12 +7,14 @@ from fastapi.responses import FileResponse, PlainTextResponse
 
 from job_taylor.pipeline.render.templates import TEMPLATES, StyleOptions
 from job_taylor.pipeline.sources import read_input_text
+from job_taylor.search.http import Client
+from job_taylor.search.importer import ImportFailed, import_url
+from job_taylor.search.normalize import posting_text
 
 from ..context import Ctx
-from ..schemas import NewProject, ProjectPatch, RenderBody, TextBody
+from ..schemas import LinkBody, NewProject, ProjectPatch, RenderBody, TextBody
 from ..services import live_checks, pipeline_runner
 from ..services.os_integration import open_path
-from ..storage import facts as facts_mod
 from ..storage.projects import guess_company_role
 from ..uploads import read_upload, scratch_file
 
@@ -28,6 +30,24 @@ def list_projects(ctx: Ctx):
 @router.post("/guess")
 def guess(body: TextBody):
     return guess_company_role(body.text)
+
+
+def make_client() -> Client:
+    """The HTTP client for reading a pasted link. Tests replace this."""
+    return Client()
+
+
+@router.post("/read-link")
+def read_link(body: LinkBody):
+    """The posting behind a careers-page link, for the New project box. Nothing is saved."""
+    client = make_client()
+    try:
+        p = import_url(client, body.url)
+    except ImportFailed as exc:
+        raise HTTPException(422, str(exc)) from None
+    finally:
+        client.close()
+    return {"text": posting_text(p), "company": p["company"], "role": p["title"], "url": p["apply_url"] or p["url"]}
 
 
 @router.post("/extract-posting")
@@ -97,15 +117,15 @@ def put_result(ctx: Ctx, pid: str, result: dict = Body(...)):
 def lint_project(ctx: Ctx, pid: str, result: dict = Body(...)):
     ctx.store.get(pid)
     sources = ctx.source_context()
-    return live_checks.lint_result(result, sources["source_text"], sources["fact_bank"], sources["deny"])
+    return live_checks.lint_result(result, sources["source_text"], sources["fact_bank"], sources["deny"], sources["declined"])
 
 
 @router.get("/{pid}/facts")
 def project_facts(ctx: Ctx, pid: str):
     """Fact text for citation hover cards."""
     ctx.store.get(pid)
-    return {f.id: {"text": f.text, "employer": f.employer, "kind": f.kind}
-            for f in facts_mod.read_facts(ctx.paths.fact_bank_path)}
+    return {fid: {"text": f["text"], "employer": f["employer"], "kind": f["kind"]}
+            for fid, f in (ctx.source_context()["fact_bank"] or {}).items()}
 
 
 @router.post("/{pid}/generate")

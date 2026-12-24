@@ -1,5 +1,6 @@
-"""The LLM calls: a free-form drafting call plus a narrow JSON-transcription call,
-producing only the parts that need judgment: the summary, per-employer bullets, skills."""
+"""The drafting call, producing only the parts that need judgment: the summary, per-employer
+bullets, skills. The draft is read directly (draft_reader.py); a narrow JSON-transcription
+call is the fallback for one that strays from the layout."""
 
 import json
 import re
@@ -7,8 +8,11 @@ import sys
 
 from job_taylor.claude_cli import find_claude_cli, invoke_claude, strip_code_fence
 
+from .draft_reader import read_draft, role_key, split_proof
 from .factbank import format_fact_bank
+from .guards import drop_self_talk
 from .prompts import CITATION_CONTRACT, FORMAT_SYSTEM_PROMPT, PIPELINE_OUTPUT_CONTRACT, load_tailoring_rules
+from .roles import fact_roles, role_labels
 from .runtime import stage
 from .skill_lists import extract_skills_from_draft
 
@@ -41,13 +45,11 @@ def _try_parse_format_json(raw: str, companies: list) -> dict | None:
             break
 
     raw_bullets = parsed.get("bullets_by_company") or {}
-    # Match case/whitespace-insensitively since the model copies company
-    # names back rather than using a fixed schema.
-    normalized = {re.sub(r"\s+", " ", k.strip().lower()): v for k, v in raw_bullets.items()}
+    # Match on letters and digits only, since the model copies names back loosely.
+    normalized = {role_key(k): v for k, v in raw_bullets.items()}
     bullets_by_company = {}
     for company in companies:
-        key = re.sub(r"\s+", " ", company.strip().lower())
-        bullets_by_company[company] = list(normalized.get(key) or [])
+        bullets_by_company[company] = list(normalized.get(role_key(company)) or [])
 
     skills = []
     for key in ("skills", "core_skills", "skill_list"):
@@ -56,6 +58,19 @@ def _try_parse_format_json(raw: str, companies: list) -> dict | None:
             break
 
     return {"summary": summary, "bullets_by_company": bullets_by_company, "skills": skills}
+
+
+def _transcribe_with_claude(claude_bin: str, draft: str, companies: list, model: str | None) -> dict:
+    """The fallback for a draft that strayed from the layout: one narrow call that copies it into JSON."""
+    print("  The draft needs a second pass to structure it...")
+    raw = ""
+    for attempt in range(3):
+        raw = invoke_claude(claude_bin, FORMAT_SYSTEM_PROMPT, draft, model, "low")  # copying, not judgment
+        parsed = _try_parse_format_json(raw, companies)
+        if parsed and parsed["summary"] and any(parsed["bullets_by_company"].values()):
+            return parsed
+        print(f"  Attempt {attempt + 1} did not return usable structured data, retrying...")
+    sys.exit(f"Could not get usable structured data after 3 attempts. Last raw response:\n{raw}")
 
 
 def tailor_content(
@@ -70,7 +85,7 @@ def tailor_content(
     extra_context: str = "",
 ) -> dict:
     claude_bin = find_claude_cli()
-    companies = [job["company"] for job in jobs]
+    companies = role_labels(jobs)
     company_block = "\n".join(companies)
     contract = PIPELINE_OUTPUT_CONTRACT.replace("{company_block}", company_block)
     if fact_bank:
@@ -89,7 +104,7 @@ JOB POSTING (tailor emphasis, ordering, and phrasing to this):
         user_message += f"""
 
 FACT BANK (authoritative, employer-tagged facts; build every bullet from these and cite their ids):
-{format_fact_bank(fact_bank)}"""
+{format_fact_bank(fact_bank, fact_roles(fact_bank, jobs))}"""
     if extra_context:
         user_message += f"\n\n{extra_context}"
     if deny_patterns:
@@ -103,29 +118,22 @@ PROHIBITED CLAIMS (tier T4; case-insensitive regular expressions, and any match 
     print("  Drafting tailored content...")
     draft = invoke_claude(claude_bin, draft_system_prompt, user_message, model, effort)
 
+    draft, proof = split_proof(draft)
     stage("structuring")
-    print("  Converting to structured data...")
-    parsed = None
-    raw = ""
-    for attempt in range(3):
-        raw = invoke_claude(claude_bin, FORMAT_SYSTEM_PROMPT, draft, model, effort)
-        parsed = _try_parse_format_json(raw, companies)
-        total_bullets = sum(len(b) for b in (parsed or {}).get("bullets_by_company", {}).values())
-        if parsed and parsed["summary"] and total_bullets:
-            break
-        print(f"  Attempt {attempt + 1} did not return usable structured data, retrying...")
+    parsed = read_draft(draft, companies)
+    if parsed:
+        parsed["skills"] = []
     else:
-        sys.exit(f"Could not get usable structured data after 3 attempts. Last raw response:\n{raw}")
+        parsed = _transcribe_with_claude(claude_bin, draft, companies, model)
 
-    # The JSON-transcription step doesn't reliably flatten a categorized
-    # skills section (e.g. "**Leadership:** Team Building | Change
-    # Management") into the flat list we need — sometimes it drops whole
-    # categories, sometimes it returns nothing at all. Parsing the draft's
-    # skills section directly is far more reliable, so prefer it whenever it
-    # finds anything.
+    # The draft's own skills section is the reliable source; the transcription call
+    # sometimes drops whole categories, so its list is only used when the draft has none.
     draft_skills = extract_skills_from_draft(draft)
     if draft_skills:
         parsed["skills"] = draft_skills
 
-    parsed["draft"] = draft
+    parsed["summary"] = drop_self_talk(parsed["summary"])
+    parsed["headline"] = drop_self_talk(parsed.get("headline") or "")
+    parsed["bullets_by_company"] = {c: [drop_self_talk(b) for b in bs] for c, bs in parsed["bullets_by_company"].items()}
+    parsed["draft"], parsed["skill_proof"] = draft, proof
     return parsed

@@ -15,9 +15,9 @@ export function useProjectActions(project: Project, onVersionRestored: () => voi
   const { track } = useJobs();
 
   const startJob = useMutation({
-    mutationFn: ({ kind, template }: { kind: "generate" | "render"; template?: TemplateKey }) =>
+    mutationFn: ({ kind, template }: { kind: "generate" | "render"; template?: TemplateKey; quiet?: boolean; onDone?: () => void; onFail?: () => void }) =>
       api.post<JobSummary>(`/api/projects/${pid}/${kind}`, kind === "render" && template ? { template } : undefined),
-    onSuccess: (j, { kind }) => {
+    onSuccess: (j, { kind, onDone, onFail, quiet }) => {
       qc.invalidateQueries({ queryKey: keys.project(pid) });
       if (kind === "generate") {
         track(j, {
@@ -26,7 +26,7 @@ export function useProjectActions(project: Project, onVersionRestored: () => voi
           successMessage: "Your tailored resume is ready",
         });
       } else {
-        track(j, { open: false, successMessage: "Preview updated" });
+        track(j, { open: false, successMessage: quiet ? "Files updated with your edits" : "Preview updated", onSuccess: onDone, onFailure: onFail });
       }
     },
     onError: (e) => toast.error((e as Error).message),

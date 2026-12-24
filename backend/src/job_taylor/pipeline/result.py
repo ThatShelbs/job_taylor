@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .coverage import keyword_coverage
+from .factbank import fact_evidence
 from .guards import (
     find_deny_violations,
     remove_em_dashes,
@@ -14,28 +15,34 @@ from .guards import (
     warn_unsupported_numbers,
     warn_unverified_skills,
 )
+from .roles import role_labels
 from .runtime import PROGRESS_MARKERS, WARNINGS, warn
+from .signoffs import warn_declined
 from .skill_lists import consistent_skill_groups
 
 RESULT_SCHEMA = 1
 
 
 def result_citations(result: dict) -> dict:
-    """(company, bullet text) -> cited fact ids, the shape write_report takes."""
+    """(role label, bullet text) -> cited fact ids, the shape write_report takes."""
     return {
-        (job["company"], b["text"]): list(b.get("ids") or [])
-        for job in result["experience"]
+        (label, b["text"]): list(b.get("ids") or [])
+        for label, job in zip(role_labels(result["experience"]), result["experience"])
         for b in job["bullets"]
     }
 
 
 def result_bullets_by_company(result: dict) -> dict:
-    return {job["company"]: [b["text"] for b in job["bullets"]] for job in result["experience"]}
+    return {
+        label: [b["text"] for b in job["bullets"]]
+        for label, job in zip(role_labels(result["experience"]), result["experience"])
+    }
 
 
 def result_to_docx_data(result: dict) -> dict:
     return {
         **result["contact"],
+        "headline": (result.get("headline") or "").strip(),
         "summary": result["summary"],
         "education": result.get("education") or [],
         "experience": [
@@ -86,6 +93,7 @@ def revalidate_result(result: dict, ctx: dict) -> None:
     review. The one exception is the never-claim list, which stays a hard stop."""
     WARNINGS.clear()
     result["summary"] = remove_em_dashes(result["summary"].strip())
+    result["headline"] = remove_em_dashes((result.get("headline") or "").strip())
     for job in result["experience"]:
         job["bullets"] = [
             {"text": remove_em_dashes(b["text"].strip()), "ids": list(b.get("ids") or [])}
@@ -127,13 +135,15 @@ def revalidate_result(result: dict, ctx: dict) -> None:
             if source_text:
                 warn_unsupported_numbers(text, f"a bullet under {company}", source_text)
     warn_analogy_phrasing(bullets_by_company)
+    kept_text = [result["headline"], result["summary"], *(b for bs in bullets_by_company.values() for b in bs), *result["skills"]]
+    warn_declined(kept_text, ctx.get("signoffs") or [])
     if source_text:
-        warn_unverified_skills(result["skills"], source_text)
+        warn_unverified_skills(result["skills"], "\n".join([source_text, fact_evidence(bank), *(result.get("proven_skills") or [])]))
         for i, p in enumerate(result.get("cover_letter") or [], 1):
             warn_unsupported_numbers(p["text"], f"cover letter paragraph {i}", source_text)
 
     violations = find_deny_violations(
-        result["summary"], bullets_by_company, result["skills"], ctx["deny_patterns"], result["extra_sections"]
+        "\n".join(x for x in (result["headline"], result["summary"]) if x), bullets_by_company, result["skills"], ctx["deny_patterns"], result["extra_sections"]
     )
     violations += [
         ("cover letter", pattern, text)

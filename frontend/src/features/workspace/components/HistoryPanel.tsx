@@ -43,7 +43,9 @@ function CompareDialog({ pid, version, current, onClose }: { pid: string; versio
   });
   const error = queryError ? (queryError as Error).message : null;
 
-  const companies = Array.from(new Set([...(old?.experience ?? []), ...current.experience].map((e) => e.company)));
+  // Keyed by role, not just company: a promotion puts the same employer in twice.
+  const roleKey = (e: ResumeResult["experience"][number]) => [e.company, e.title, e.dates].join("|");
+  const roles = Array.from(new Map([...(old?.experience ?? []), ...current.experience].map((e) => [roleKey(e), e])));
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl">
@@ -68,12 +70,15 @@ function CompareDialog({ pid, version, current, onClose }: { pid: string; versio
               <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Summary</h4>
               <Diff before={old.summary} after={current.summary} />
             </section>
-            {companies.map((company) => {
-              const a = old.experience.find((e) => e.company === company)?.bullets.map((b) => b.text) ?? [];
-              const b = current.experience.find((e) => e.company === company)?.bullets.map((x) => x.text) ?? [];
+            {roles.map(([key, role]) => {
+              const a = old.experience.find((e) => roleKey(e) === key)?.bullets.map((b) => b.text) ?? [];
+              const b = current.experience.find((e) => roleKey(e) === key)?.bullets.map((x) => x.text) ?? [];
+              const promoted = roles.filter(([, r]) => r.company === role.company).length > 1;
               return (
-                <section key={company}>
-                  <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{company}</h4>
+                <section key={key}>
+                  <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {promoted ? `${role.company}, ${role.title}` : role.company}
+                  </h4>
                   <Diff before={a.map((t) => `• ${t}`).join("\n")} after={b.map((t) => `• ${t}`).join("\n")} />
                 </section>
               );
