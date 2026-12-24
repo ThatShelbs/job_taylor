@@ -22,6 +22,7 @@ from .guards import (
     warn_unsupported_numbers,
 )
 from .guards_quality import (
+    checked_headline,
     find_tell_bullets,
     limit_bullets_by_recency,
     normalize_text,
@@ -35,11 +36,10 @@ from .posting_analysis import (
     audit_requirements,
     build_requirement_map,
     missing_skill_names,
-    missing_supported_terms,
     positioning_missing,
     priorities_block,
 )
-from .posting_match import apply_shown, asks, match_requirements
+from .posting_match import apply_shown, asks, match_requirements, unbacked_as_asks
 from .render.templates import BULLET_LIMITS, as_options, length_brief, resolve_bullet_length, resolve_style
 from .result import RESULT_SCHEMA, report_deny_violations
 from .roles import drop_other_role_work, employer_of, fact_roles, role_labels, unique_companies
@@ -48,10 +48,6 @@ from .signoffs import declined_names, keep_out_of_bullets, signoff_block
 from .skill_lists import build_skill_groups, merge_and_sort_skills
 from .tailoring import tailor_content
 from .voice_pass import apply_voice_pass
-
-# A redraft costs as long as the draft, and a few missing skills go straight into the skills list, so
-# only a draft that ignored much of what the candidate has is worth a second try.
-MIN_MISSING_FOR_REDRAFT = 5
 
 
 def _tidy(text: str) -> str:
@@ -158,7 +154,6 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     proposals = matching.result() if matching else []
     matcher.shutdown(wait=False)
     apply_shown(requirements, proposals)
-    missing = missing_supported_terms(requirements, _draft_output_text(tailored))
     if positioning_missing(analysis, requirements, tailored["summary"], _leading_bullets(tailored)):
         print("  First draft reads like an individual contributor for a senior role; redrafting once...")
         revision = (
@@ -170,19 +165,6 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         second = draft(revision)
         if not positioning_missing(analysis, requirements, second["summary"], _leading_bullets(second)):
             tailored = second
-            missing = missing_supported_terms(requirements, _draft_output_text(tailored))
-    elif len(missing) >= MIN_MISSING_FOR_REDRAFT:
-        print(f"  First draft left out {len(missing)} supported posting terms; redrafting once...")
-        revision = (
-            f"{extra}\n\nREVISION NOTE: an earlier draft left out these posting terms, which the candidate's "
-            f"facts support: {', '.join(missing)}. Work each in only where a cited fact truly supports it, "
-            "inside a real accomplishment. Do not add any claim the facts do not support."
-        )
-        second = draft(revision)
-        if len(missing_supported_terms(requirements, _draft_output_text(second))) < len(missing):
-            tailored = second
-        else:
-            print("  The redraft did not cover more terms; keeping the first draft.")
 
     stage("validating")
     summary = fix_years_of_experience(tailored["summary"], resume_text)
@@ -225,6 +207,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
                 c: [rewrites.get((c, b), b) for b in bs] for c, bs in bullets_by_company.items()
             }
             citations = {(c, rewrites.get((c, b), b)): ids for (c, b), ids in citations.items()}
+    headline = checked_headline(_tidy(tailored.get("headline") or ""), [j["title"] for j in jobs], ctx["source_text"])
     warn_analogy_phrasing(bullets_by_company)
     warn_ai_tells(summary, bullets_by_company)
     warn_bullet_quality(summary, bullets_by_company)
@@ -233,7 +216,10 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
     forgotten = missing_skill_names(requirements, _draft_output_text(tailored))
     skills = [normalize_text(s) for s in merge_and_sort_skills(tailored["skills"] + forgotten, profile_skills, job_text)]
     shown = "\n".join(r["skill"] for r in requirements if r["status"] == "covered" and r.get("skill"))
-    skills = drop_unverified_skills(skills, ctx["source_text"], "\n".join([fact_evidence(fact_bank), _own_words(args), shown]))
+    evidence = "\n".join([fact_evidence(fact_bank), _own_words(args), shown])
+    # A skill the draft reached for and nothing backs is a question for the candidate, not a silent cut.
+    proposals += unbacked_as_asks(skills, ctx["source_text"] + "\n" + evidence, proposals, deny_patterns)
+    skills = drop_unverified_skills(skills, ctx["source_text"], evidence)
     no = declined_names(signoffs)
     skills = [s for s in skills if s.lower() not in no]
     if analysis:
@@ -254,7 +240,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         [s for s in extra_sections if s["key"] in shown], bullets_by_company, unique_companies(jobs)
     )
     extra_sections += hidden  # kept with the result, so the Design tab can still show them
-    violations = find_deny_violations(summary, bullets_by_company, skills, deny_patterns, extra_sections)
+    violations = find_deny_violations("\n".join(x for x in (headline, summary) if x), bullets_by_company, skills, deny_patterns, extra_sections)
     if violations:
         report_deny_violations(violations, ctx["deny_name"])
 
@@ -280,7 +266,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
             }
         )
 
-    output_text = "\n".join([summary, *(b for bs in bullets_by_company.values() for b in bs), *skills])
+    output_text = "\n".join([headline, summary, *(b for bs in bullets_by_company.values() for b in bs), *skills])
     covered, missing = keyword_coverage(job_text, output_text, profile_skills, fact_bank)
     requirement_audit = audit_requirements(requirements, output_text, experience)
     print(
@@ -318,6 +304,7 @@ def generate(args: argparse.Namespace, ctx: dict) -> dict:
         "style": style.to_dict(),
         "inputs": ctx["inputs"],
         "contact": ctx["contact"],
+        "headline": headline,
         "summary": summary,
         "education": parsed_resume["education"],
         "experience": experience,

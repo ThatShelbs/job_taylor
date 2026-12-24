@@ -135,7 +135,7 @@ python -m job_taylor.pipeline   # or the installed command: job-taylor-generate
 | `--template KEY` | Resume layout: classic, modern, compact, executive, minimal, technical, early_career, traditional, hybrid (default: classic, or the `--style-json` template) |
 | `--style-json FILE` | Design options as JSON (`StyleOptions` in `pipeline/render/templates.py`): ink, font, heading rule, density, page target, sections (order, visibility, standard labels), skills layout, bullets per role, summary length. Invalid values are ignored with a warning |
 | `--cover-letter` | Also write a cover letter, held to the same citation and never-claim checks |
-| `--no-analysis` | Skip the posting-analysis call and the one-time redraft (fewer Claude calls) |
+| `--no-analysis` | Skip the posting-analysis call and the search for close matches (fewer Claude calls) |
 | `--extra-context FILE` | Your own notes for this application (the web app passes interview answers this way); treated as source material |
 | `--voice-pass` | Rewrite bullets that use generic phrasing in your own wording (one extra call; numbers must stay identical) |
 | `--out-dir`, `--archive-dir` | Where outputs and superseded outputs go |

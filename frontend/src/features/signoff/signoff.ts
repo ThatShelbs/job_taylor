@@ -1,7 +1,10 @@
 import type { ResumeResult, SignOff, SignOffAsk } from "@/lib/api/types";
 
 /** The candidate's answers so far, by skill. No entry means not decided: it is left alone and asked again. */
-export type Answers = Record<string, { status: "yes" | "no"; line: string }>;
+export type Answers = Record<string, { status: "yes" | "no"; line: string; employer?: string }>;
+
+/** One saved answer, as the server takes it. */
+export type Decision = { skill: string; status: "yes" | "no"; term?: string; kind?: "hard" | "soft" | "detail"; line?: string; employer?: string };
 
 /** Everyday skills start as yes, because leaving them off is the commoner mistake. Nothing else does. */
 export const startingAnswers = (asks: SignOffAsk[]): Answers =>
@@ -9,11 +12,23 @@ export const startingAnswers = (asks: SignOffAsk[]): Answers =>
 
 export const approvedCount = (answers: Answers) => Object.values(answers).filter((a) => a.status === "yes").length;
 
-export function toDecisions(asks: SignOffAsk[], answers: Answers) {
-  return asks.flatMap((a) => {
+/** Answer a detail question; an emptied answer is no answer. */
+export function withDetail(answers: Answers, skill: string, line: string): Answers {
+  const next = { ...answers };
+  if (line.trim()) next[skill] = { status: "yes", line };
+  else delete next[skill];
+  return next;
+}
+
+export function toDecisions(asks: SignOffAsk[], answers: Answers): Decision[] {
+  return asks.flatMap((a): Decision[] => {
     const answer = answers[a.skill];
     if (!answer) return [];
-    return [{ skill: a.skill, term: a.term, kind: a.kind, status: answer.status, line: answer.status === "yes" ? answer.line.trim() : "", employer: a.employer }];
+    if (a.match === "detail") {
+      const line = answer.line.trim();
+      return line ? [{ skill: a.skill, term: a.term, kind: "detail" as const, status: "yes" as const, line, employer: a.employer }] : [];
+    }
+    return [{ skill: a.skill, term: a.term, kind: a.kind, status: answer.status, line: answer.status === "yes" ? answer.line.trim() : "", employer: answer.employer ?? a.employer }];
   });
 }
 

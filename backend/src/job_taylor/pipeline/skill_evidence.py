@@ -128,8 +128,11 @@ def _is_short_form(a: str, b: str) -> bool:
 
 
 def _backed(name: str, evidence: str) -> bool:
+    general = re.sub(r"\s+(?:modell?ing|analysis|methods?|techniques?)$", "", name, flags=re.IGNORECASE)
     return (
         _named(name, evidence)
+        # "Regression Modeling" is the listed skill Regression; "Data Modeling" is not the word data.
+        or (general != name and re.search(rf"(?:^|[,;\n])\s*{re.escape(general.lower())}\s*(?:$|[,;\n])", evidence.lower()) is not None)
         or (is_soft_skill(name) and _LEADERSHIP_RE.search(evidence.lower()) is not None)
         or _done_in_other_words(name.lower(), evidence.lower())
     )

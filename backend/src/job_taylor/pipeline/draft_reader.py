@@ -8,6 +8,7 @@ import re
 from .skill_lists import SKILLS_SECTION_HEADING_RE
 
 _SUMMARY_RE = re.compile(r"^(professional |executive |career )?(summary|profile)$", re.IGNORECASE)
+_HEADLINE_RE = re.compile(r"^(resume |professional )?headline$", re.IGNORECASE)
 _EXPERIENCE_RE = re.compile(r"^(professional |work |relevant )?experience$", re.IGNORECASE)
 _HEADING_RE = re.compile(r"^(#{1,6}\s+\S.*|\*\*[^*]+\*\*:?)$")
 _BULLET_RE = re.compile(r"^[-*•]\s+(.*)$")
@@ -38,8 +39,8 @@ def _match_role(heading: str, labels: list) -> str | None:
 
 
 def read_draft(draft: str, labels: list) -> dict | None:
-    """{"summary", "bullets_by_company"} from a draft that covers every role in `labels`, else None."""
-    summary, bullets, where = [], {label: [] for label in labels}, None
+    """{"headline", "summary", "bullets_by_company"} from a draft that covers every role in `labels`, else None."""
+    headline, summary, bullets, where = [], [], {label: [] for label in labels}, None
     for raw in draft.splitlines():
         line = raw.strip()
         if not line or re.fullmatch(r"[-*_]{3,}", line):
@@ -49,16 +50,22 @@ def read_draft(draft: str, labels: list) -> dict | None:
             role = _match_role(heading, labels)
             if role:
                 where = role
+            elif _HEADLINE_RE.match(heading):
+                where = "headline"
             elif _SUMMARY_RE.match(heading):
                 where = "summary"
             elif SKILLS_SECTION_HEADING_RE.match(heading):
                 where = "skills"
             elif _EXPERIENCE_RE.match(heading):
                 where = "experience"
+            elif where == "headline" and not headline:
+                headline.append(heading)  # the line itself, set in bold
             elif where != "skills":
                 return None  # a heading we don't know: don't guess whose bullets follow
             continue
-        if where == "summary":
+        if where == "headline":
+            headline.append(_plain(line))
+        elif where == "summary":
             summary.append(_plain(line))
         elif where in bullets:
             bullet = _BULLET_RE.match(line)
@@ -68,4 +75,4 @@ def read_draft(draft: str, labels: list) -> dict | None:
                 bullets[where][-1] += " " + _plain(line)  # a wrapped line
     if not summary or not all(bullets.values()):
         return None
-    return {"summary": " ".join(summary), "bullets_by_company": bullets}
+    return {"headline": " ".join(headline[:1]), "summary": " ".join(summary), "bullets_by_company": bullets}

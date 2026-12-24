@@ -22,9 +22,8 @@ Choose one `match` for every numbered item. Other items on the list may be missi
   "Hiring and coaching". A retail employer shows "Retail experience". Give the fact ids or a short
   exact quote that proves it. A named tool or product is only shown when the material names it.
 - **basic**: nearly everyone who has held these jobs does this daily, so it was probably never
-  written down (Excel, PowerPoint, Word, email, written communication, meeting deadlines, working
-  with stakeholders, Jira or a similar ticket tool in a software team), or it is a method their
-  named work can't be done without (time series behind demand forecasts, regression behind a
+  written down (Excel, PowerPoint, working with stakeholders, Jira or a similar ticket tool in a
+  software team), or it is a method their named work can't be done without (time series behind demand forecasts, regression behind a
   marketing mix model).
 - **close**: they have done its near twin, and what they know carries over in days or a few weeks.
   Same kind of tool (Tableau and Looker, Snowflake and BigQuery, Asana and Jira), the same method
@@ -59,6 +58,40 @@ work history could truthfully say yes.
   thinking", "informed X"), leave it "". Leave it "" for tools and
   software: only the candidate knows where they used one.
 
+Two ways a good match turns into a bad line:
+- **The wrong sense.** Use the posting's term only as the field uses it. A north star metric is the
+  one measure a whole product steers by, so tracking churn isn't "defining north star metrics".
+- **Bolting it on.** "Applying causal inference to 40 A/B tests" adds a keyword to work that already
+  is that. If the term adds nothing a reader would learn from, leave `line` "" and let it be a skill.
+
+## Never worth a line of the list
+
+Answer **none** for what every applicant could claim and no recruiter searches for: written or
+verbal communication, teamwork, meeting deadlines, attention to detail, setting priorities, email,
+Word. Listing them makes the real skills look like padding. Excel and PowerPoint are fine to propose
+when the posting names them.
+
+`skill` is always a name people really list: "OKR Planning", "Product Strategy", "Team Leadership".
+Not "Analytics Function Ownership" or "Influencing Executives", which are lines from a job
+description; use the plain name of the work ("Team Leadership", "Executive Presentations").
+
+## The details worth asking for
+
+Recruiters skip lines that could be about anyone. When DETAILS WANTED is in the input, also return
+`details`: 3 to 5 short questions whose answers would most improve this resume for this posting.
+Ask about work already in the material that the posting cares about and that lacks its scale or its
+result: people hired or promoted, budget or spend covered, size of the audience, customers or data,
+who saw it and what they decided, what changed and by how much, before and after.
+
+- `label`: what the answer is, 2 to 5 words, in plain words from their own material ("Analysts
+  hired", "Spend the mix model covered"). Never a skill or tool from the posting they haven't shown.
+- `ask`: one short question to the candidate that a few words or a number can answer. "How many
+  analysts have you hired at Northwind Traders, and how many moved up?"
+- `example`: what an answer looks like, 2 to 6 words, clearly made up: "5 hired, 3 promoted".
+- `employer`: where it happened, exactly as listed. `ids`: the fact it adds to.
+
+Never ask for something the material already states, and never ask two things about one fact.
+
 ## Never propose
 
 Degrees, certifications, licenses, security clearances, work authorization, years of experience,
@@ -71,5 +104,6 @@ Reply with exactly one JSON object and nothing else. Leave out items you answer 
 out any field that would be empty. For **shown**, give only n, match, skill and the proof (`ids` or
 `quote`):
 {"items": [{"n": 1, "match": "close", "skill": "Looker", "because": "...", "ids": ["F008"]},
-{"n": 4, "match": "shown", "skill": "Hiring", "quote": "Hired and developed analysts"}]}
+{"n": 4, "match": "shown", "skill": "Hiring", "quote": "Hired and developed analysts"}],
+"details": [{"label": "Analysts hired", "ask": "...", "example": "...", "employer": "...", "ids": ["F004"]}]}
 No em dashes anywhere. Use a comma or a period.

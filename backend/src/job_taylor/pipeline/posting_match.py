@@ -14,9 +14,10 @@ from .guards import NUMBER_RE, company_keywords, remove_em_dashes
 from .prompts import load_skill
 from .runtime import warn
 from .signoffs import declined_names
-from .skill_evidence import skill_supported
+from .skill_evidence import is_soft_skill, skill_supported
 
 ITEMS_PER_CALL, MAX_CALLS = 12, 2
+MAX_DETAILS = 5
 MAX_ASKS = 24  # everything in one sitting beats a second round of questions
 # Settled by a background check or a certificate, never by a judgment call.
 CHECKABLE_RE = re.compile(
@@ -25,7 +26,7 @@ CHECKABLE_RE = re.compile(
     r"\d+\s*\+?\s*(?:-\s*\d+\s*)?(?:years?|yrs?))\b",
     re.IGNORECASE,
 )
-_ORDER = {"basic": 0, "close": 1, "ask": 2}
+_ORDER = {"detail": 0, "basic": 1, "close": 2, "ask": 3}
 _TIERS = {"must": 0, "tool": 1, "competency": 2, "nice": 3}
 
 
@@ -55,7 +56,7 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
     "shown" only with proof. None when there is nothing to propose."""
     match = str(item.get("match") or "").lower()
     skill = _clean(item.get("skill"), 60) or req["term"]
-    if match not in ("shown", *_ORDER) or CHECKABLE_RE.search(skill):
+    if match not in ("shown", "basic", "close", "ask") or CHECKABLE_RE.search(skill):
         return None
     ids = [i for i in map(str, item.get("ids") or []) if i in bank and bank[i]["employer"] != "unassigned"][:4]
     employer = item.get("employer") if item.get("employer") in companies else "general"
@@ -80,16 +81,29 @@ def check_proposal(item: dict, req: dict, bank: dict, source_text: str, companie
     }
 
 
-def _ask(message: str, model: str | None, effort: str | None) -> list:
+def check_detail(item: dict, bank: dict, companies: list, deny: list) -> dict | None:
+    """A question whose answer is a number or a few words, about one real job."""
+    label, ask, employer = _clean(item.get("label"), 60), _clean(item.get("ask"), 200), item.get("employer")
+    if not label or not ask or employer not in companies or any(p.search(label) for p in deny):
+        return None
+    return {
+        "term": label, "skill": label, "kind": "soft", "tier": "must", "match": "detail", "because": ask, "employer": employer,
+        "ids": [i for i in map(str, item.get("ids") or []) if i in bank][:2], "line": "", "example": _clean(item.get("example"), 60),
+    }
+
+
+def _ask(message: str, model: str | None, effort: str | None) -> tuple:
     try:
-        items = (ask_for_json(load_skill(POSTING_MATCH_SKILL_PATH), message, model, effort) or {}).get("items")
+        reply = ask_for_json(load_skill(POSTING_MATCH_SKILL_PATH), message, model, effort) or {}
+        items = reply.get("items")
         problem = "" if isinstance(items, list) else "the reply could not be read"
     except SystemExit as exc:
         problem = str(exc)[:80]
     if problem:
         warn(f"could not look for some close matches to this posting ({problem}).")
-        return []
-    return items
+        return [], []
+    details = reply.get("details")
+    return items, details if isinstance(details, list) else []
 
 
 def match_requirements(
@@ -108,8 +122,11 @@ def match_requirements(
     # A long list is split over calls that run side by side, so this finishes before the draft does.
     parts = max(1, min(MAX_CALLS, -(-len(numbered) // ITEMS_PER_CALL)))
     with ThreadPoolExecutor(parts) as pool:
-        replies = list(pool.map(lambda k: _ask(head + "\n".join(numbered[k::parts]), model, effort), range(parts)))
-    items = [item for reply in replies for item in reply]
+        wanted = "\n\nDETAILS WANTED"
+        replies = list(pool.map(
+            lambda k: _ask(head + "\n".join(numbered[k::parts]) + (wanted if k == 0 else ""), model, effort), range(parts)
+        ))
+    items = [item for found, _ in replies for item in found]
     proposals, seen = [], set()
     for item in items:
         n = item.get("n") if isinstance(item, dict) else None
@@ -119,7 +136,22 @@ def match_requirements(
         if p and p["skill"].lower() not in seen:
             seen.add(p["skill"].lower())
             proposals.append(p)
-    return proposals
+    known = {n for s in signoffs for n in (s["skill"].lower(),)}
+    details = [check_detail(d, bank or {}, companies, deny) for _, found in replies for d in found if isinstance(d, dict)]
+    return proposals + [d for d in details if d and d["skill"].lower() not in known][:MAX_DETAILS]
+
+
+def unbacked_as_asks(skills: list, evidence: str, proposals: list, deny: list) -> list:
+    known = {n.lower() for p in proposals for n in (p["skill"], p["term"])}
+    return [
+        {
+            "term": s, "skill": s, "kind": "soft" if is_soft_skill(s) else "hard", "tier": "nice", "match": "ask", "ids": [],
+            "because": "It suits this job, but nothing in your material names it. Is it yours?", "employer": "general", "line": "",
+        }
+        for s in skills
+        if s.lower() not in known and not skill_supported(re.sub(r"\s*\([^)]*\)", "", s), evidence)
+        and not CHECKABLE_RE.search(s) and not any(p.search(s) for p in deny)
+    ]
 
 
 def apply_shown(requirements: list, proposals: list) -> None:

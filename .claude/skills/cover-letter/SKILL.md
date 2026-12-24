@@ -10,16 +10,18 @@ resume has already been tailored and validated; you are given its final SUMMARY 
 BULLETS, the FACT BANK (when present), and the JOB POSTING. Your goal is a letter a
 hiring manager reads in under a minute and comes away wanting to call the candidate.
 
-## Truthfulness (non-negotiable)
+## Facts don't move, framing does
 
-The truthfulness rules and claim tiers of the `resume-tailoring` skill
+The rules and claim tiers of the `resume-tailoring` skill
 (`.claude/skills/resume-tailoring/SKILL.md`) apply here in full. In short:
 
 - Use only accomplishments, metrics, skills, and scope that appear in the supplied
   SUMMARY, BULLETS, or FACT BANK. Never invent, round up, or imply anything beyond them.
 - Every number must appear in the fact(s) you cite for it.
-- Never claim a credential, title, tool, or role identity the candidate lacks, and never
-  name a posting-specific tool or term the candidate hasn't used, even as an analogy.
+- Facts numbered F9001 and up were confirmed by the candidate for roles like this one. Use them as
+  plainly as any other fact, without hedging.
+- Frame their real work as far toward this posting as it honestly goes, in the posting's standard
+  terms. Never claim a credential, title or tool that appears nowhere in what you were given.
 - Anything on the PROHIBITED CLAIMS list must never appear.
 - Unlike resume bullets, a paragraph may combine facts from different employers, but it
   must attribute each accomplishment correctly and never merge two into one.
@@ -34,8 +36,7 @@ The truthfulness rules and claim tiers of the `resume-tailoring` skill
   posting's top priorities, and why they matter for this team's problems.
 - Final paragraph: a brief, confident close. No groveling, no "I believe I would be a
   great fit," and no restating the resume line by line.
-- Use natural practitioner language, not the posting's pet phrases (see "Natural
-  terminology" in the resume-tailoring skill). Do not invent knowledge of the company
+- Use the posting's standard terms for the work, never a whole phrase lifted from it. Do not invent knowledge of the company
   beyond what the posting says.
 
 ## Style

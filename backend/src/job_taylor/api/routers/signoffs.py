@@ -35,10 +35,14 @@ def save_signoffs(ctx: Ctx, body: SignOffsBody):
             continue
         if d.status == "yes" and (hit := next((p for p in deny for t in (skill, line) if t and p.search(t)), None)):
             raise HTTPException(422, f"“{skill}” matches your never-claim list ({hit.pattern}). Change the wording, or edit that list under Evidence.")
+        if d.kind == "detail" and d.status == "yes":
+            if not line:
+                continue  # an empty answer is no answer
+            line = line if line.startswith(f"{skill}: ") else f"{skill}: {line}"
         employer = snap_employer(d.employer, companies) or "general"
         decisions.append(store.SignOff(
-            term=_clean(d.term, 80) or skill, skill=skill, kind="soft" if d.kind == "soft" else "hard", status=d.status,
-            line=line if d.status == "yes" else "", employer=employer if line and employer != "unassigned" else "general",
+            term=_clean(d.term, 80) or skill, skill=skill, kind=d.kind if d.kind in ("soft", "detail") else "hard", status=d.status,
+            line=line if d.status == "yes" else "", employer=employer if d.status == "yes" and employer != "unassigned" else "general",
             decided=now(),
         ))
     items = store.save_decisions(ctx.paths.signoffs_path, decisions)

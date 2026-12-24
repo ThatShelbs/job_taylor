@@ -14,7 +14,7 @@ let latest: Answers = {};
 function Harness() {
   const [answers, set] = useState(startingAnswers(ASKS));
   latest = answers;
-  return <SignOffList asks={ASKS} answers={answers} onChange={set} />;
+  return <SignOffList asks={ASKS} answers={answers} companies={["Northwind"]} onChange={set} />;
 }
 const pick = (skill: string, label: string) => userEvent.click(within(screen.getByRole("group", { name: skill })).getByRole("button", { name: label }));
 
@@ -43,6 +43,23 @@ it("yes to all takes the close ones and leaves the open questions to be asked", 
   await userEvent.click(screen.getByRole("button", { name: "Yes to all" }));
   expect(approvedCount(latest)).toBe(3);
   expect(latest.Jira).toBeUndefined();
+});
+
+it("a detail is saved only when it has an answer", async () => {
+  const detail = { ...ask("Analysts hired", "detail", "", "Northwind"), because: "How many analysts have you hired?" };
+  function Details() {
+    const [answers, set] = useState<Answers>({});
+    latest = answers;
+    return <SignOffList asks={[detail]} answers={answers} companies={[]} onChange={set} />;
+  }
+  render(<Details />);
+  const box = screen.getByLabelText(/how many analysts/i);
+  await userEvent.type(box, "5 hired");
+  expect(toDecisions([detail], latest)).toEqual([
+    { skill: "Analysts hired", term: "Analysts hired", kind: "detail", status: "yes", line: "5 hired", employer: "Northwind" },
+  ]);
+  await userEvent.clear(box);
+  expect(latest).toEqual({});
 });
 
 it("does not ask twice, and counts what the resume backs", () => {

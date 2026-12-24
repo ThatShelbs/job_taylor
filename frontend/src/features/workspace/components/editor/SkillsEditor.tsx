@@ -1,5 +1,7 @@
-import { ArrowDownAZ, X } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { ArrowDownAZ, Check, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { SeverityIcon } from "@/components/shared/SeverityIcon";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,9 +10,19 @@ import { Tooltip } from "@/components/ui/tooltip";
 import type { Draft, Update } from "../../draft";
 import type { LintResult } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+import { useSaveDecisions } from "@/features/signoff/useSaveSignOffs";
 import { worst } from "./IssueBadge";
 
 export function SkillsEditor({ draft, update, lint }: { draft: Draft; update: Update; lint: LintResult | undefined }) {
+  const saveDecisions = useSaveDecisions();
+  const confirm = useMutation({
+    mutationFn: (skill: string) => saveDecisions([{ skill, status: "yes" }]),
+    onSuccess: (_, skill) => {
+      update((d) => ({ ...d })); // checks the lines again
+      toast.success(`${skill} is yours from now on`, { description: "Change your mind under Evidence, Signed off." });
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
   const [value, setValue] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const add = () => {
@@ -27,7 +39,7 @@ export function SkillsEditor({ draft, update, lint }: { draft: Draft; update: Up
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">Skills</h3>
-          <p className="text-xs text-muted-foreground">Short, standard labels. Hover a flagged one to see why.</p>
+          <p className="text-xs text-muted-foreground">Short, standard labels. Tap the check on a flagged one if you have it.</p>
         </div>
         <Button
           variant="ghost"
@@ -54,6 +66,20 @@ export function SkillsEditor({ draft, update, lint }: { draft: Draft; update: Up
             >
               {sev && <SeverityIcon severity={sev} />}
               {s}
+              {issues?.some((x) => x.kind === "unverified") && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    confirm.mutate(s);
+                  }}
+                  disabled={confirm.isPending}
+                  className="rounded p-0.5 text-success hover:bg-success/15"
+                  aria-label={`I have ${s}`}
+                >
+                  <Check className="size-3.5" />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={(e) => {

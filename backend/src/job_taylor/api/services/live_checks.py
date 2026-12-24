@@ -55,7 +55,7 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
             issues += _number_issues(text, source_digits, "your profile or prior resume")
         return issues
 
-    out = {"summary": common(result.get("summary", "")), "bullets": {}, "skills": {}, "cover_letter": {}}
+    out = {"headline": common(result.get("headline") or ""), "summary": common(result.get("summary", "")), "bullets": {}, "skills": {}, "cover_letter": {}}
 
     for j, job in enumerate(result.get("experience", [])):
         company = job.get("company", "")
@@ -102,7 +102,7 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
         issues = [x for x in common(skill) if x["kind"] == "deny"]
         if source_text and not skill_supported(skill, evidence):
             issues.append({"kind": "unverified", "severity": "warning",
-                           "message": "Not in your profile, resume, or fact bank. Keep it only if you can talk about it."})
+                           "message": "Not in your material yet. Tap the check mark if you have it, or remove it."})
         if issues:
             out["skills"][str(i)] = issues
 
@@ -112,7 +112,7 @@ def lint_result(result: dict, source_text: str, fact_bank: dict | None, deny_pat
             out["cover_letter"][str(i)] = issues
 
     counts = {"error": 0, "warning": 0, "info": 0}
-    for group in (out["summary"], *out["bullets"].values(), *out["skills"].values(), *out["cover_letter"].values()):
+    for group in (out["headline"], out["summary"], *out["bullets"].values(), *out["skills"].values(), *out["cover_letter"].values()):
         for issue in group:
             counts[issue["severity"]] += 1
     out["counts"] = counts

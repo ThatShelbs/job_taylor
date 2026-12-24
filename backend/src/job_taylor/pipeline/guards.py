@@ -123,7 +123,7 @@ def drop_unverified_skills(skills: list, source_text: str, extra_evidence: str =
             if backed not in kept:
                 kept.append(backed)
         else:
-            warn(f"removed skill '{skill}': it isn't in your profile, resume, or fact bank, so it can't be backed up.")
+            warn(f"kept '{skill}' off the skills list until you say it's yours: nothing in your material names it.")
     return kept
 
 

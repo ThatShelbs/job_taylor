@@ -47,7 +47,13 @@ EXPECTED = {
 ])
 def test_reads_the_layout_and_small_variations(draft):
     got = read_draft(draft, LABELS)
-    assert got == {"summary": "Analytics leader with 11 years of experience. Leads a team of 7.", "bullets_by_company": EXPECTED}
+    assert got == {"headline": "", "summary": "Analytics leader with 11 years of experience. Leads a team of 7.", "bullets_by_company": EXPECTED}
+
+
+@pytest.mark.parametrize("line", ["Analytics Director | Forecasting", "**Analytics Director | Forecasting**"])
+def test_reads_the_headline_even_in_bold(line):
+    got = read_draft(f"## Headline\n{line}\n\n{DRAFT}", LABELS)
+    assert got["headline"] == "Analytics Director | Forecasting" and got["bullets_by_company"] == EXPECTED
 
 
 @pytest.mark.parametrize("draft", [

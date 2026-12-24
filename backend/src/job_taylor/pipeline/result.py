@@ -41,6 +41,7 @@ def result_bullets_by_company(result: dict) -> dict:
 def result_to_docx_data(result: dict) -> dict:
     return {
         **result["contact"],
+        "headline": (result.get("headline") or "").strip(),
         "summary": result["summary"],
         "education": result.get("education") or [],
         "experience": [
@@ -91,6 +92,7 @@ def revalidate_result(result: dict, ctx: dict) -> None:
     review. The one exception is the never-claim list, which stays a hard stop."""
     WARNINGS.clear()
     result["summary"] = remove_em_dashes(result["summary"].strip())
+    result["headline"] = remove_em_dashes((result.get("headline") or "").strip())
     for job in result["experience"]:
         job["bullets"] = [
             {"text": remove_em_dashes(b["text"].strip()), "ids": list(b.get("ids") or [])}
@@ -138,7 +140,7 @@ def revalidate_result(result: dict, ctx: dict) -> None:
             warn_unsupported_numbers(p["text"], f"cover letter paragraph {i}", source_text)
 
     violations = find_deny_violations(
-        result["summary"], bullets_by_company, result["skills"], ctx["deny_patterns"], result["extra_sections"]
+        "\n".join(x for x in (result["headline"], result["summary"]) if x), bullets_by_company, result["skills"], ctx["deny_patterns"], result["extra_sections"]
     )
     violations += [
         ("cover letter", pattern, text)

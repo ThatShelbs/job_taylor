@@ -55,7 +55,7 @@ def test_drop_unverified_skills_removes_hard_skills_and_keeps_supported_and_soft
     kept = drop_unverified_skills(skills, source, extra_evidence="Fact: owned the roadmap")
     assert kept == ["Python", "Stakeholder Management", "SQL"], "nobody mentioned Postgres"
     out = capsys.readouterr().out
-    assert "removed skill 'Databricks'" in out and "removed skill 'PHP'" in out
+    assert "kept 'Databricks' off" in out and "kept 'PHP' off" in out
 
 
 def test_drop_unverified_skills_drops_soft_skills_without_any_leadership_evidence():

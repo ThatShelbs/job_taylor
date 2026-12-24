@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card";
-import { AutoTextarea } from "@/components/ui/input";
+import { AutoTextarea, Input } from "@/components/ui/input";
 import { ExperienceCard } from "./editor/ExperienceCard";
 import { ExtraSectionsEditor } from "./editor/ExtraSectionsEditor";
 import { IssueBadge } from "./editor/IssueBadge";
@@ -20,6 +20,20 @@ export function ContentEditor({
 }) {
   return (
     <div className="grid gap-4">
+      <Card className="p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold">Headline</h3>
+          <IssueBadge issues={lint?.headline} />
+        </div>
+        <Input
+          value={draft.headline ?? ""}
+          onChange={(e) => update((d) => ({ ...d, headline: e.target.value }))}
+          placeholder="Your title | two or three things this job wants most"
+          className="mt-2"
+          aria-label="Headline"
+        />
+      </Card>
+
       <Card className="p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Summary</h3>

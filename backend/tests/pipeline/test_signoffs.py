@@ -106,3 +106,28 @@ def test_level_words_doubles_and_years_dont_hide_what_they_have():
 def test_backed_skills_the_draft_forgot_are_named():
     reqs = [{**req("Expert SQL", status="covered")}, {**req("Hiring", kind="soft", status="covered")}, req("Looker")]
     assert missing_skill_names(reqs, "Built things.") == ["Expert SQL"]
+
+
+def test_a_tool_with_only_its_employer_can_be_told_there_and_nowhere_else():
+    signed = [yes("Looker", employer="Acme")]
+    bank = so.merge_into_bank(BANK, signed, COMPANIES)
+    assert bank["F9001"]["employer"] == "Acme" and "Looker" in bank["F9001"]["text"]
+    assert "- Looker at Acme [F9001]" in so.signoff_block(signed, bank, ["looker"])
+    bullets = {"Acme": ["Built Looker and Tableau dashboards."], "Borealis": ["Built Looker and Tableau dashboards."]}
+    assert so.keep_out_of_bullets(bullets, signed, SOURCE) == {**bullets, "Borealis": ["Built Tableau dashboards."]}
+
+
+def test_a_skill_the_draft_reached_for_becomes_a_question():
+    known = [{"skill": "Looker", "term": "Looker"}]
+    asked = pm.unbacked_as_asks(["Looker", "Tableau", "Talent Development", "PMP"], SOURCE, known, [])
+    assert [(a["skill"], a["match"]) for a in asked] == [("Talent Development", "ask")]
+
+
+def test_a_detail_is_a_fact_about_one_job_and_never_a_skill():
+    asked = pm.check_detail({"label": "Analysts hired", "ask": "How many?", "example": "5", "employer": "Acme", "ids": ["F001", "F9"]}, BANK, COMPANIES, [])
+    assert (asked["match"], asked["ids"]) == ("detail", ["F001"])
+    assert pm.check_detail({"label": "Analysts hired", "ask": "How many?", "employer": "Elsewhere"}, BANK, COMPANIES, []) is None
+    signed = [{**yes("Analysts hired", "Analysts hired: 5, and 3 promoted", "Acme"), "kind": "detail"}]
+    bank = so.merge_into_bank(BANK, signed, COMPANIES)
+    block = so.signoff_block(signed, bank, [])
+    assert "- Acme: Analysts hired: 5, and 3 promoted [F9001]" in block and "SIGNED OFF" not in block

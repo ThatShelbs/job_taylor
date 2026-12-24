@@ -128,6 +128,32 @@ def warn_unsupported_title(summary: str, target_title: str, source_text: str) ->
         warn(f"the summary uses the posting's title '{target_title}', which isn't a title in your materials; confirm it describes you.")
 
 
+# Levels a headline may only use when the candidate has held them.
+_LEVELS = {
+    "chief": r"\b(?:chief|c[a-z]o)\b", "vp": r"\b(?:vp|vice president|svp|evp|avp)\b", "head": r"\bhead\b", "director": r"\bdirector\b",
+    "principal": r"\bprincipal\b", "staff": r"\bstaff\b", "manager": r"\bmanager\b", "senior": r"\b(?:senior|sr)\b",
+}
+_CREDENTIAL_RE = re.compile(r"\b(?:mba|ph\.?d|cpa|pmp|cfa|esq|m\.?d|rn|certified|licensed)\b", re.IGNORECASE)
+
+
+def checked_headline(headline: str, titles: list, source_text: str) -> str:
+    """The line under the name, or "" when it claims a level, a credential or a figure the
+    candidate's own titles and material don't have. A plain headline isn't worth a wrong one."""
+    headline = headline.strip().strip('"').rstrip(".")
+    if not headline or len(headline) > 110:
+        return ""
+    held = " ; ".join(titles).lower()
+    for level, pattern in _LEVELS.items():
+        if re.search(pattern, headline.lower()) and not re.search(pattern, held):
+            warn(f"left the headline off: '{headline}' says {level}, a level none of your titles has.")
+            return ""
+    credentials = {c.lower() for c in _CREDENTIAL_RE.findall(headline)} - {c.lower() for c in _CREDENTIAL_RE.findall(source_text)}
+    if credentials or set(re.findall(r"\d+", headline)) - set(re.findall(r"\d+", source_text)):
+        warn(f"left the headline off: '{headline}' has a credential or number that isn't in your materials.")
+        return ""
+    return headline
+
+
 OLD_ROLE_YEARS = 12
 MAX_RECENT_BULLETS, MAX_OLD_BULLETS = 5, 2
 _YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")

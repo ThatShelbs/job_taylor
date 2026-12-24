@@ -89,7 +89,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--no-analysis",
         action="store_true",
-        help="skip the posting-analysis call and the one-time redraft; draft from the raw posting only",
+        help="skip the posting-analysis call; draft from the raw posting only",
     )
     parser.add_argument(
         "--voice-pass",

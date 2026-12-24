@@ -62,8 +62,8 @@ export function InsightsPanel({ pid, result, lint }: { pid: string; result: Resu
           <CoverageRing covered={covered.length} total={covered.length + missing.length} />
           <div className="min-w-0 flex-1 text-sm">
             <p className="leading-relaxed text-muted-foreground">
-              Terms from the posting that you <em>genuinely have</em> (from your profile's skills and your fact bank's tags). Missing
-              ones are honest gaps to consider, never an invitation to claim something new.
+              Terms from the posting that are in your materials, and whether this resume uses them. A dashed one is yours but not on
+              the resume yet.
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {covered.map((t) => (
@@ -86,7 +86,7 @@ export function InsightsPanel({ pid, result, lint }: { pid: string; result: Resu
 
       <Card className="p-5">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <ShieldCheck className="size-4 text-primary" /> Truthfulness checks
+          <ShieldCheck className="size-4 text-primary" /> Checks
           <span className="ml-auto flex gap-1.5">
             {counts.error > 0 && <Badge variant="destructive">{counts.error} blocking</Badge>}
             <Badge variant={counts.warning ? "warning" : "success"}>{counts.warning} to review</Badge>

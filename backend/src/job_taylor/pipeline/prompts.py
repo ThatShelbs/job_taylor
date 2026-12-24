@@ -20,6 +20,9 @@ and handled separately, so do not repeat or alter them. Focus entirely on the su
 the bullets for each employer listed below (cover every one of them), and the skills \
 list. Use exactly this layout, with no other headings; a program reads it line by line:
 
+## Headline
+The headline as one line.
+
 ## Summary
 The summary as one paragraph.
 

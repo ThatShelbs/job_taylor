@@ -1,26 +1,59 @@
 import { Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import type { SignOffAsk } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
-import type { Answers } from "./signoff";
+import { withDetail, type Answers } from "./signoff";
 
 const GROUPS = [
   { match: "basic", title: "Everyday for this work", hint: "Most people doing your job have these, so they're on. Tap any that isn't true for you." },
-  { match: "close", title: "Close to what you've done", hint: "Say yes to anything you could talk about in an interview." },
+  { match: "close", title: "Close to what you've done", hint: "Say yes to anything you could talk about in an interview. If you name the job you used it in, it counts for more." },
   { match: "ask", title: "Not in your material", hint: "Common for people with your titles. Have you done it?" },
 ] as const;
 
 /** Grey-area skills to say yes or no to. The wording is the candidate's to change. */
-export function SignOffList({ asks, answers, onChange }: { asks: SignOffAsk[]; answers: Answers; onChange: (a: Answers) => void }) {
+export function SignOffList({
+  asks,
+  answers,
+  companies,
+  onChange,
+}: {
+  asks: SignOffAsk[];
+  answers: Answers;
+  /** Employers to choose from when saying where a skill was used. */
+  companies: string[];
+  onChange: (a: Answers) => void;
+}) {
   const set = (ask: SignOffAsk, status: "yes" | "no") => {
     const next = { ...answers };
     if (next[ask.skill]?.status === status) delete next[ask.skill];
     else next[ask.skill] = { status, line: next[ask.skill]?.line ?? ask.line };
     onChange(next);
   };
+  const details = asks.filter((a) => a.match === "detail");
   return (
     <div className="grid gap-7">
+      {details.length > 0 && (
+        <section aria-label="Add a number">
+          <h3 className="text-sm font-semibold">Add a number, get more calls</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Recruiters stop at specifics, and only you have these. A rough figure you can stand behind is fine. Skip any you don't know.
+          </p>
+          <div className="mt-3 grid gap-3">
+            {details.map((a) => (
+              <label key={a.skill} className="grid gap-1 text-sm">
+                {a.because}
+                <Input
+                  value={answers[a.skill]?.line ?? ""}
+                  onChange={(e) => onChange(withDetail(answers, a.skill, e.target.value))}
+                  placeholder={a.example ? `Such as: ${a.example}` : undefined}
+                />
+              </label>
+            ))}
+          </div>
+        </section>
+      )}
       {GROUPS.map((g) => {
         const items = asks.filter((a) => a.match === g.match);
         if (!items.length) return null;
@@ -87,10 +120,22 @@ export function SignOffList({ asks, answers, onChange }: { asks: SignOffAsk[]; a
                         How it could read{a.employer !== "general" && ` at ${a.employer}`}. Change it to fit, or clear it to list the skill only.
                         <Textarea
                           value={answer.line}
-                          onChange={(e) => onChange({ ...answers, [a.skill]: { status: "yes", line: e.target.value } })}
+                          onChange={(e) => onChange({ ...answers, [a.skill]: { ...answer, line: e.target.value } })}
                           className="mt-1 min-h-[56px] text-[13px] text-foreground"
                         />
                       </label>
+                    )}
+                    {answer?.status === "yes" && !a.line && companies.length > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span>Used at</span>
+                        <Select
+                          aria-label={`Where you used ${a.skill}`}
+                          value={answer.employer ?? "general"}
+                          onValueChange={(employer) => onChange({ ...answers, [a.skill]: { ...answer, employer } })}
+                          options={[{ value: "general", label: "No one job" }, ...companies.map((c) => ({ value: c, label: c }))]}
+                          className="h-8 w-52"
+                        />
+                      </div>
                     )}
                   </li>
                 );

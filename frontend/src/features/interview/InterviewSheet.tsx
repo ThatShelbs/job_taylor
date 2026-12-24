@@ -147,7 +147,7 @@ export function InterviewSheet({
                 </div>
               ))}
 
-              {asks.length > 0 && <SignOffList asks={asks} answers={decisions} onChange={setChanged} />}
+              {asks.length > 0 && <SignOffList asks={asks} answers={decisions} companies={data.companies} onChange={setChanged} />}
             </>
           )}
         </div>

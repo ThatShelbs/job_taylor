@@ -21,6 +21,21 @@ proved, and what was not. Newest first. The backlog at the end is ranked; take t
 - **Proof:** in the real app, the same posting went from 13 backed asks to 25 after signing off, one
   page, nothing flagged. A run takes about 25 seconds. `test_signoffs.py` in both test folders.
 
+### 9. A headline, real numbers, and no padding (2026-12-23)
+
+- **Seen:** a blind recruiter comparison (a separate Claude call shown the old and new resume in both
+  orders, without being told which was which) split on the first version of cycle 8. It named phrases
+  lifted from the posting, skills no bullet shows, and results without scale.
+- **Changed:** a line under the name with the role and the posting's top specialties, dropped if it
+  claims a level never held. The sign-off list opens with 3 to 5 short questions about scale and
+  results ("How many analysts have you hired?"). A tool can be tied to the job it was used in. A
+  flagged skill can be confirmed with one tap. The skills list is shorter, with no filler.
+- **Also:** a skill confirmed on its own is never written as something they "owned" or "led". The
+  second draft for missing terms is gone: it never helped and cost over 30 seconds.
+- **Proof:** in all four blind comparisons (two postings, both orders) the new resume won. The
+  estimated chance of a call went from 35 to 45 up to 55 to 72. That is a model's opinion, not real
+  callbacks. `test_headline.py`, `test_signoffs.py`.
+
 ### 7. Setup is: add your resume, confirm it, done (2026-12-23)
 
 - **Seen:** five steps, one of them asking a newcomer about a "fact bank".

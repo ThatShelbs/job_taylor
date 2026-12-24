@@ -60,3 +60,9 @@ def test_the_sample_persons_answers_go_with_the_sample(tmp_path):
     paths.sample_marker.write_text('{"projects": []}', encoding="utf-8")
     demo.clear_sample(paths)
     assert not paths.signoffs_path.exists()
+
+
+def test_a_detail_keeps_its_label_and_an_empty_one_is_not_saved(client):
+    detail = {"skill": "Analysts hired", "kind": "detail", "status": "yes", "employer": "Northwind Traders"}
+    items = save(client, {**detail, "line": "5 hired"}, {**detail, "skill": "Budget", "line": " "}).json()["items"]
+    assert [i["line"] for i in items] == ["Analysts hired: 5 hired"]

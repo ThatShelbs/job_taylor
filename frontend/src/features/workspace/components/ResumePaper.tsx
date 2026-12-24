@@ -232,6 +232,9 @@ export function ResumePaper({ draft, look }: { draft: Draft; look?: ResolvedStyl
           >
             {c.first_name} {c.last_name}
           </div>
+          {draft.headline?.trim() && (
+            <div style={{ textAlign: L.name_align, fontSize: pt(L.body_size + 1), fontWeight: 700, color: hex(L.accent), marginTop: 3 }}>{draft.headline}</div>
+          )}
           <div
             style={{
               textAlign: L.name_align,

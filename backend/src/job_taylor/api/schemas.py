@@ -67,7 +67,7 @@ class InterviewAnswers(BaseModel):
 class SignOffDecision(BaseModel):
     skill: str
     term: str = ""  # the posting's own words for it
-    kind: str = "hard"  # hard | soft
+    kind: str = "hard"  # hard | soft | detail (a number or result, given as the line)
     status: str  # yes | no
     line: str = ""  # the resume wording they agreed to, if any
     employer: str = "general"

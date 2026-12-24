@@ -61,7 +61,7 @@ export function SignOffPanel({ result, onApproved }: { result: ResumeResult; onA
             </p>
           </div>
           <div className="flex-1 overflow-y-auto px-6 py-5">
-            <SignOffList asks={asks} answers={answers} onChange={setChanged} />
+            <SignOffList asks={asks} answers={answers} companies={[...new Set(result.experience.map((e) => e.company))]} onChange={setChanged} />
             <p className="mt-6 text-xs text-muted-foreground">
               Degrees, certifications and years of experience aren't offered here, because employers check them. If you have one the posting wants, add it to your profile.
             </p>
